@@ -82,7 +82,9 @@ on L4 and A100, measured before and after on a real GPU, same review scores). Ti
   engines (`lib/gpus.ts` `workerCaller`: it opens the worker routes and `/api/modal/app`, never the Colab worker's
   record or the cron routes); `/api/cron/live` also takes the
   Cloudflare live timer's secret, kept only as a SHA-256; `/api/files/upload`, `/complete` and `/api/files/carousels` also take an
-  upload key, which can save files and arrange carousels and nothing else: no reading other files, no deleting). The
+  upload key, which can save files and arrange carousels and nothing else: no reading other files, no deleting;
+  `/api/clips` (docs/CLIPS.md) takes one too, with open CORS for the copy-capture snippet, and saves one Markdown file
+  into Files → Clips, never HTML). The
   share page `/s/<token>` is public by design (lib/shares.ts): it shows only what one unexpired, unrevoked link names,
   read-only; the token is kept only as a SHA-256 and files are served by hour-long R2 links made on each visit.
   `/api/gpus/deploy-keys` and `/api/gpus/deploy-report` take only GitHub's OIDC token for `gpu-deploy.yml` on main

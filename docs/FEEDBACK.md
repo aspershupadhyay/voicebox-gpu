@@ -6,6 +6,12 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"can you do something so it will accept the data from this"** (2026-12-07, a console snippet that POSTs whatever
+  you copy on a page): `POST /api/clips` takes it from any site (open CORS) with an upload key in `Authorization`, and
+  saves each copy as a Markdown file in Files → Clips (source, time, text, the HTML as text). Never saved as `.html`:
+  a page's markup served from the studio's address would run as the studio. The snippet with the key header is in
+  `docs/CLIPS.md`.
+
 - **"what can we do in this to update our api so we can post the video through our apis in this case instead of mcp
   and all...so we've at least a backup plan"** (2026-11-13, from content-creation, while claude.ai's connector relay
   returned 502 for every connector): `/api/mcp` and `/api/mcp/lean` also read the key from `X-VoiceBox-Key`
