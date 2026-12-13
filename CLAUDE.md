@@ -93,6 +93,9 @@ on L4 and A100, measured before and after on a real GPU, same review scores). Ti
   (`lib/clouddeploy.ts`). The tokens are saved only by a signed-in person and never returned to the browser or a model.
   `/api/files/put/<ticket>` is public by design too: the ticket (HMAC-signed, one hour, one file, its size and type)
   is the claim; it takes one PUT of that file's bytes into its R2 key and reads or lists nothing.
+  `/api/auth/reset-password` takes only GitHub's OIDC token for `reset-password.yml` on main, started by hand by the
+  repository's owner (audience `voicebox-reset`): it replaces one existing account's scrypt hash with the one the run
+  sends (never a password: the logs are public) and reads nothing back. It's how a forgotten password is reset.
   `/api/kaggle/boot` is public by design too (lib/kaggle.ts): the Kaggle notebook's boot ticket (HMAC-signed, 30
   minutes, one use, only the latest start's) is swapped once for the worker's secret; it reads or lists nothing else.
   `/privacy`, `/terms` and `/data-deletion` are public by design: static text Meta requires to publish the Instagram
