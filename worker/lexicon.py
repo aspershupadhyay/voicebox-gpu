@@ -14,7 +14,7 @@ import re
 LETTERS = """AI AGI ML LLM NLP GPU CPU NPU TPU APU VRAM DRAM API SDK CLI IDE UI UX URL HTML CSS JS PHP AWS GCP HTTP HTTPS
 SSH SSL TLS TCP UDP DNS VPN RAM ROM SSD HDD NVMe USB HDMI PDF CSV XML SVG PNG MP3 MP4 RGB LED LCD CEO CTO MVP AMD TSMC
 IBM HP LG CNN RNN GAN SoC IoT AR VR XR EV PC IPO ROI KPI SEO CMS CDN ORM JWT UUID MCP RLHF TTS STT OCR GPS NFC LTE
-QA CI CD OS NPM PNPM AV1 HEVC FPS RTX GTX NAS""".split()
+QA CI CD OS NPM PNPM AV1 HEVC FPS RTX GTX NAS GPT""".split()
 
 # Said as a word, or a better spoken form. Matched on word boundaries, case-sensitive.
 SAY = {
@@ -29,9 +29,13 @@ SAY = {
     "NVIDIA": "en-vidia", "Nvidia": "en-vidia", "x86": "x eighty-six", "x64": "x sixty-four", "arm64": "arm sixty-four",
     "B2B": "B to B", "B2C": "B to C", "e.g.": "for example", "i.e.": "that is", "etc.": "et cetera", "vs.": "versus",
     "vs": "versus", "w/": "with", "w/o": "without",
+    "xAI": "x A I", "GenAI": "gen A I", "genAI": "gen A I",
+    "H100": "H one hundred", "H200": "H two hundred", "A100": "A one hundred", "B200": "B two hundred",
 }
 # Symbols that read badly; tried after the words above.
-PUNCT = [(r"C\+\+", "C plus plus"), (r"C#", "C sharp"), (r"F#", "F sharp"), (r"\.NET\b", "dot net"),
+PUNCT = [(r"\bGPT-?(\d+(?:\.\d+)?)o\b", r"GPT \1 oh"), (r"\bGPT-?(?=\d)", "GPT "),  # GPT-4o, GPT-5
+         (r"(?<![\w.-])o([1-9])(?![\w.])", r"oh \1"),  # OpenAI's o1, o3, o4-mini
+         (r"C\+\+", "C plus plus"), (r"C#", "C sharp"), (r"F#", "F sharp"), (r"\.NET\b", "dot net"),
          (r"(?<=\w)\.js\b", " J S"), (r"(?<=\w)\.ts\b", " T S"), (r"(?<=\w)\.py\b", " dot pie"),
          (r"\s&\s", " and "), (r"\s?→\s?", " to "), (r"\s?->\s?", " to "), (r"(?<=\d)\s?[x×](?=\s|$|[.,!?])", " X")]
 # Units after a number: 16GB -> 16 gigabytes, 1080p -> 1080 p.

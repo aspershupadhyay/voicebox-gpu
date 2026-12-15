@@ -6,6 +6,13 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"it does not know how to say ai, gpt and all it takes pause and all which is kinda bs"** (2026-12-15, about the
+  trained voice): two fixes. `docs/voice-scripts/ai-terms-10min.txt` is a 10-minute recording script (under 9,800
+  characters) that says AI, GPT and the other terms dozens of times, mid-sentence and back to back, so the model learns
+  them in flow. And the lexicon (`worker/lexicon.py`) now spells GPT like AI ("G P T", "G P T 5", "G P T 4 oh",
+  "oh 3", "x A I", "H one hundred"): before, only "ChatGPT" was spelled out, so a bare "GPT" reached the model as
+  raw text in training and in use. Retrain after recording so both sides use the new form.
+
 - **"can you do something so it will accept the data from this"** (2026-12-07, a console snippet that POSTs whatever
   you copy on a page): `POST /api/clips` takes it from any site (open CORS) with an upload key in `Authorization`, and
   saves each copy as a Markdown file in Files → Clips (source, time, text, the HTML as text). Never saved as `.html`:
