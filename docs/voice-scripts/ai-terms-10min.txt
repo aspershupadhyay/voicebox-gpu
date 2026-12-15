@@ -1,0 +1,121 @@
+AI is everywhere right now, and honestly, most people still can't explain what it actually does.
+So let's fix that. In the next few minutes, I'll explain AI the way I wish someone had explained it to me.
+I use AI every single day. I write with it, I code with it, and yes, sometimes I argue with it.
+When people say AI, they usually mean one thing: a large language model, or an LLM.
+An LLM reads a huge amount of text and learns to predict the next token. Then it does that again, and again.
+That's it. That's the whole trick behind ChatGPT, Claude and Gemini.
+But here's the catch: predicting the next word, at this scale, starts to look a lot like thinking.
+So is AI actually smart? Or is it just really, really good at guessing?
+
+Let's start with GPT. GPT stands for Generative Pre-trained Transformer.
+Generative, because it creates. Pre-trained, because it learned before you ever typed a word. Transformer, because that's the architecture.
+OpenAI released GPT-1 in 2018, GPT-2 in 2019 and GPT-3 in 2020.
+GPT-3 had 175 billion parameters, and that number felt completely insane at the time.
+Then ChatGPT launched in November 2022, and suddenly everyone's parents were talking about AI.
+GPT-4 could see images. GPT-4o could listen and talk back in real time. And GPT-5 tried to do all of it in one model.
+Fun fact: the o in GPT-4o stands for omni.
+Then came the reasoning models, o1 and o3, which think for a while before they answer you.
+So is ChatGPT the same thing as GPT? No. ChatGPT is the app. GPT is the model underneath it.
+
+Okay, quick acronym round. Ready? Let's go.
+AI is the big umbrella. ML, machine learning, sits inside AI. Deep learning sits inside ML.
+An LLM is one kind of deep learning model. And AGI, artificial general intelligence, is the thing nobody can agree on.
+The model runs on a GPU, not a CPU. Your phone has an NPU. Google builds its own TPUs.
+You talk to the model through an API, and you build on top of it with an SDK.
+RAG lets an LLM read your documents. MCP lets an AI agent use your tools.
+And RLHF, reinforcement learning from human feedback, is how ChatGPT learned to be polite.
+AI, ML, LLM, GPU, API, AGI. Try saying that five times fast.
+AI APIs, AI agents, AI chips, AI startups. Everything is AI now.
+The AI's first answer was wrong, but the other AIs we tested got it right.
+Even my fridge says it has AI. My fridge!
+Is that real AI? Or is it just an if statement with good marketing?
+
+Now, the companies. Nvidia makes the chips, and almost every AI model you've heard of was trained on Nvidia GPUs.
+One H100 cost around thirty thousand dollars, and the big labs bought them by the tens of thousands.
+Then came the H200 and the B200, and Nvidia became one of the most valuable companies on Earth.
+CUDA is the software that makes those GPUs so hard to replace.
+OpenAI makes ChatGPT. Anthropic makes Claude. Google DeepMind makes Gemini.
+Meta gives away Llama. Mistral is from Paris. DeepSeek and Qwen come from China.
+Elon Musk's xAI makes Grok. Microsoft has Copilot. Perplexity wants to replace your search engine.
+Midjourney makes images. Sora and Veo make video. ElevenLabs makes voices.
+And Hugging Face is where everyone shares their open-source models.
+Developers write code in Cursor, train models in PyTorch, and pray the GPU doesn't run out of memory.
+
+Let's talk numbers, because AI launches love numbers.
+This model has 70 billion parameters, a 128K context window, and it runs at about 50 tokens per second.
+ChatGPT Plus costs 20 dollars a month. The Pro plan costs 200.
+An RTX 4090 has 24 gigabytes of VRAM, which is enough to run a small LLM right on your desk.
+Ten X faster, half the cost, three times the context. That's the pitch at every single launch.
+Version 2.5 was faster than 2.0, but 3.0 is where things really changed.
+Ninety-nine percent accurate sounds great, until you realise that's one mistake in every hundred answers.
+
+Will AI take your job? Honestly? Probably not. But someone using AI might.
+Wait. It wrote the whole app in under a minute? No way. No way!
+I asked GPT-5 and Claude the exact same question, and they gave me completely different answers.
+Which one was right? Neither. They both made it up. That's called a hallucination.
+Here's my rule: trust AI for the first draft, never for the final one.
+AI agents are the next big thing. Not chatbots that answer, but agents that actually do the work.
+An agent can open your browser, read your email, book a flight and write the report. Scary? A little.
+So, is AGI coming next year? Every CEO says yes. Every researcher says, well, it depends.
+I don't think AI is magic. I think AI is math, a lot of data and a ridiculous amount of electricity.
+And that electricity bill is exactly why big tech is suddenly investing in nuclear power.
+
+When you type a prompt into ChatGPT, your words are split into tokens, sent to a data center, pushed through a model running on thousands of Nvidia GPUs, and streamed back to you one token at a time.
+Open models like Llama, Qwen and DeepSeek matter for a simple reason: you can download them, fine-tune them with LoRA on a single GPU, and run them without sending your data to anyone.
+If you're building an AI app today, you'll probably call an API from OpenAI or Anthropic, keep your documents in a vector database, and use RAG so the LLM answers from facts instead of guessing.
+Most people think the hard part of AI is the model, but the hard part is usually the boring stuff: clean data, honest evals, and a UI that people actually understand.
+
+Here's how I actually use AI on a normal day.
+In the morning, I ask ChatGPT to summarise the news I missed. It's fast, but I still check the links.
+Then I open Claude to help me outline a script, and I ask Gemini to find the numbers I need.
+When I'm coding, Copilot finishes my lines and Cursor rewrites whole files. Sometimes it's brilliant. Sometimes it's very confidently wrong.
+For thumbnails, I try Midjourney. For voiceovers, I use my own AI voice, the one you might be listening to right now.
+And at night? I ask an AI agent to clean up my files while I sleep. That one still needs supervision.
+
+Now, a few things people get wrong about AI.
+Mistake number one: thinking AI-generated means low quality. Bad prompts make bad output. Good prompts make great output.
+Mistake number two: thinking a bigger model is always better. A small, fine-tuned model can beat GPT-5 on one narrow job.
+Mistake number three: pasting private data into any AI-powered tool you find. Read the privacy policy first.
+Mistake number four: believing every AI demo you see on the internet. Demos are edited. Real life is not.
+And mistake number five: ignoring it completely. Gen AI is not a trend you can wait out.
+
+Let me ask you something. What's OpenAI's biggest advantage? Is it GPT, is it ChatGPT, or is it the brand?
+What about Anthropic's? Claude is loved by developers, and that matters more than most people think.
+And Google's? Gemini is built into Search, Gmail, Android and YouTube. That's distribution nobody else has.
+So who wins the AI race? My honest answer: the people who learn to use all of them.
+
+Let me slow down for a second, because this part matters.
+AI doesn't know things the way you and I know things. It has seen patterns, billions of them.
+So when it sounds confident, that's not the same as being right. Always check the source.
+And if an AI tool saves you an hour a day, that's over three hundred hours a year. That's the real story.
+
+Here's the simplest way I can explain how an LLM learns.
+Imagine reading every book in a library, and after each sentence, someone covers the next word and asks you to guess it.
+At first, your guesses are terrible. But after billions of tries, you start to get really, really good.
+That's pre-training. Then humans rate the answers, and the model learns which ones people actually like.
+That's fine-tuning, and that's where RLHF comes in.
+Nobody wrote the rules by hand. The rules came from the data.
+
+One more round, a little faster this time.
+ChatGPT runs on GPT. Claude runs on Anthropic's models. Gemini runs on Google's TPUs.
+An AI model is trained once, but it answers millions of questions every day. That second part is called inference.
+Inference is where the GPUs really get used, and where the AI bill really grows.
+If your AI app is slow, check three things: the model size, the prompt length, and the API region.
+I tested GPT-4o, GPT-5, o3, Claude and Gemini on the same ten tasks. The results surprised me.
+Okay, this is the part that blew my mind. The smallest model won two of the ten.
+Honestly, I did not expect that. At all.
+So the lesson is simple: don't pick the most famous AI. Pick the one that's best at your job.
+
+Quick warm-down, just for fun.
+Thirty-three thoughtful thinkers thought the theory through thoroughly.
+Which wristwatches are Swiss wristwatches?
+Very well, we'll weave the wires with a wave of the wand.
+She sells shiny chips to cheerful channel managers.
+Zero zealous zebras zoom across the zone.
+Red lorry, yellow lorry, really rapid rollout.
+Measure the pleasure, then treasure the usual vision.
+The quick brown fox jumps over the lazy dog, and the lazy dog doesn't care.
+
+So that's AI, GPT and everything in between, explained in about ten minutes.
+If this helped, follow for more, because AI isn't slowing down, and neither am I.
+See you in the next one.
