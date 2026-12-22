@@ -1308,14 +1308,15 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
         name: z.string().min(1).max(200).optional().describe("step 1: file name with extension, e.g. final-cut.mp4"),
         size: z.number().int().min(0).max(2e9).optional().describe("step 1: bytes, if known"),
         folder: FOLDER_REF.optional(), post_id: POST_ID.optional(), carousel: CAROUSEL_REF.optional(), position: POSITION.optional(),
+        storage: z.enum(["b2", "r2"]).optional().describe("step 1: where the bytes live. b2 (default): Backblaze, like every file. r2: Cloudflare R2, for when Backblaze answers 'storage cap exceeded'"),
         ticket: z.string().min(20).max(2000).optional().describe("step 2: the ticket from step 1, once the file is uploaded"),
       }),
     },
-    async ({ name, size, folder, post_id, carousel, position, ticket }) => ws(async () => {
+    async ({ name, size, folder, post_id, carousel, position, storage, ticket }) => ws(async () => {
       const inbox = await import("@/lib/inbox");
       if (ticket) return { saved: await inbox.completeUpload(ticket, CLAUDE) };
       if (!name) throw new Error("give `name` to start, or `ticket` to finish");
-      const r = await inbox.startUpload({ name, size, folder, post_id, carousel, position });
+      const r = await inbox.startUpload({ name, size, folder, post_id, carousel, position, storage });
       const to = r.put_url ?? r.upload_url;
       return { put_url: r.put_url, upload_url: r.upload_url, ticket: r.ticket, expires_at: r.expires_at, content_type: r.content_type,
         run: `curl -sS -T '<path to ${name}>' -H 'Content-Type: ${r.content_type}' '${to}'`, then: "call save_file again with { ticket }; the answer has bytes (and sha256 after a put_url upload) to check against your file" };

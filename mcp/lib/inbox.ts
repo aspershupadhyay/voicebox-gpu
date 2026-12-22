@@ -29,7 +29,7 @@ type Ticket = { f: string; k: string; n: string; m: string; p: string | null; d:
  *  presigned R2 address. */
 export const PUT_MAX = 95e6;
 
-export async function startUpload(input: { name?: unknown; type?: unknown; size?: unknown; folder?: unknown; post_id?: unknown; carousel?: unknown; position?: unknown }, origin?: string) {
+export async function startUpload(input: { storage?: unknown; name?: unknown; type?: unknown; size?: unknown; folder?: unknown; post_id?: unknown; carousel?: unknown; position?: unknown }, origin?: string) {
   const name = String(input.name ?? "").trim().replace(/[\\/\0]/g, "_").slice(-200);
   if (!name || !/\.[A-Za-z0-9]{1,8}$/.test(name)) throw new Error("name needs a file extension, e.g. clip.mp4");
   const size = input.size == null ? null : Number(input.size);
@@ -46,7 +46,7 @@ export async function startUpload(input: { name?: unknown; type?: unknown; size?
   const position = input.position == null || input.position === "" ? undefined : Number(input.position);
   if (position != null && (!Number.isInteger(position) || position < 1 || position > 100)) throw new Error("position: 1 to 100 (1 = first in the carousel)");
   if (position != null && !carousel) throw new Error("position needs a carousel");
-  const fileId = randomBytes(10).toString("hex");
+  const fileId = `${input.storage === "r2" ? "r2-" : ""}${randomBytes(10).toString("hex")}`; // "r2-": kept on R2 (R2_MEDIA in lib/store.ts)
   const key = `workspace/media/${fileId}/${name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120)}`;
   const t: Ticket = { f: fileId, k: key, n: name, m: mime, p: input.post_id ? String(input.post_id).slice(0, 64) : null, d: folder, e: Date.now() + TTL,
     ...(carousel ? { c: carousel } : {}), ...(position ? { o: position } : {}), ...(size != null ? { s: size } : {}) };
