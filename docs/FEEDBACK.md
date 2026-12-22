@@ -6,6 +6,10 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"bro save it in the r2"** (2026-12-22, with Backblaze at its storage cap and every upload refused): `save_file` takes
+  `storage: "r2"`. The file's key starts with `workspace/media/r2-` (`R2_MEDIA`, `lib/store.ts`), so uploads, previews,
+  posting, copies and deletes all go to R2, and `move_to_b2` leaves it there. Backblaze stays the default. Deleting files
+  doesn't lower Backblaze's count for 30 days (the bucket keeps old versions), so R2 is the way out when it's full.
 - **"it does not know how to say ai, gpt and all it takes pause and all which is kinda bs"** (2026-12-15, about the
   trained voice): two fixes. `docs/voice-scripts/ai-terms-10min.txt` is a 10-minute recording script (under 9,800
   characters) that says AI, GPT and the other terms dozens of times, mid-sentence and back to back, so the model learns
