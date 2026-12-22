@@ -6,6 +6,17 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"write the script which will help us train our agent ... for both catchtheerror technical terms like it stucks AI
+  and A I and for GPT says G P T ... make it like the best one for any words also byeliteminds"** (2026-12-22): a second
+  recording script, `docs/voice-scripts/ai-and-money-11min.txt` (9,754 characters, under the 9,800 asked for), for both
+  brands: AI and GPT in every position of a sentence, dev terms, then oil, central banks, chips, game theory, names,
+  numbers, long questions and every English sound. Record it with `ai-terms-10min.txt`; together they pass the 15 new
+  minutes a retrain needs. Scripts stay plain text with no headings or cues, so they can be read or pasted whole. In
+  the lexicon, "A.I.", "G.P.T." and "U.S." lose their full stops (each one was a pause), GDP, IMF, EU, US, SEC, ETF and
+  the rest of Elite Minds' acronyms are spelled like GPU, and both handles are said as words. The clip cutter
+  (`worker/dataset.py`) no longer takes Whisper's "A.I." or "U.S." for the end of a sentence. New acronyms a brand uses
+  go in `worker/lexicon.py` before its scripts are voiced.
+
 - **"it does not know how to say ai, gpt and all it takes pause and all which is kinda bs"** (2026-12-15, about the
   trained voice): two fixes. `docs/voice-scripts/ai-terms-10min.txt` is a 10-minute recording script (under 9,800
   characters) that says AI, GPT and the other terms dozens of times, mid-sentence and back to back, so the model learns

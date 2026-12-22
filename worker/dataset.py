@@ -13,6 +13,7 @@ import re
 MIN_S, MAX_S = 2.0, 20.0
 TARGETS = (4.0, 9.0, 15.0)  # each clip aims for the next of these in turn: a mix of short, medium and long
 END = re.compile(r"[.!?…]['\")\]]?$")
+DOTTED = re.compile(r"^\W*(?:[A-Za-z]\.){2,}$")  # Whisper's "A.I." or "U.S.": initials, not the end of a sentence
 HARD_GAP = 1.2   # a silence this long always ends a clip (moving to the next read-along line, a sip of water)
 LEVEL_DB = -20.0  # every clip is brought to this active-speech level, so the model hears one consistent loudness
 SNR_MIN = 28.0    # after denoising, a clean room sits well above this; below it the noise gets learnt with the voice
@@ -40,7 +41,7 @@ def segment(words, total_s):
         cur.append(w)
         dur = cur[-1]["e"] - cur[0]["s"]
         target = TARGETS[len(clips) % len(TARGETS)]
-        if END.search(w["w"]) and dur >= max(MIN_S, target - 2.5):
+        if END.search(w["w"]) and not DOTTED.search(w["w"].strip()) and dur >= max(MIN_S, target - 2.5):
             flush(len(cur))
         elif dur >= target + 3.0:  # a sentence that won't end: cut at a breath
             gaps = [(cur[i + 1]["s"] - cur[i]["e"], i + 1) for i in range(len(cur) - 1) if cur[i + 1]["s"] - cur[0]["s"] >= MIN_S]

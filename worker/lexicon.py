@@ -14,7 +14,8 @@ import re
 LETTERS = """AI AGI ML LLM NLP GPU CPU NPU TPU APU VRAM DRAM API SDK CLI IDE UI UX URL HTML CSS JS PHP AWS GCP HTTP HTTPS
 SSH SSL TLS TCP UDP DNS VPN RAM ROM SSD HDD NVMe USB HDMI PDF CSV XML SVG PNG MP3 MP4 RGB LED LCD CEO CTO MVP AMD TSMC
 IBM HP LG CNN RNN GAN SoC IoT AR VR XR EV PC IPO ROI KPI SEO CMS CDN ORM JWT UUID MCP RLHF TTS STT OCR GPS NFC LTE
-QA CI CD OS NPM PNPM AV1 HEVC FPS RTX GTX NAS GPT""".split()
+QA CI CD OS NPM PNPM AV1 HEVC FPS RTX GTX NAS GPT GDP CPI IMF WTO ECB RBI ETF EU UK UN UAE SEC FBI CIA NSA LNG ASML
+EUV HBM CFO GST KYC NGO PR""".split()
 
 # Said as a word, or a better spoken form. Matched on word boundaries, case-sensitive.
 SAY = {
@@ -30,7 +31,12 @@ SAY = {
     "B2B": "B to B", "B2C": "B to C", "e.g.": "for example", "i.e.": "that is", "etc.": "et cetera", "vs.": "versus",
     "vs": "versus", "w/": "with", "w/o": "without",
     "xAI": "x A I", "GenAI": "gen A I", "genAI": "gen A I",
+    "ai": "AI", "gpt": "GPT", "chatgpt": "chat G P T", "S&P": "S and P", "R&D": "R and D", "M&A": "M and A", "P&L": "P and L",
+    "OPEC+": "OPEC plus", "24/7": "twenty-four seven",
+    "catchtheerror.com": "catch the error dot com", "catchtheerror": "catch the error", "CatchTheError": "catch the error",
+    "CatchtheError": "catch the error", "byeliteminds": "by elite minds",
     "H100": "H one hundred", "H200": "H two hundred", "A100": "A one hundred", "B200": "B two hundred",
+    "H100s": "H one hundreds", "H200s": "H two hundreds",
 }
 # Symbols that read badly; tried after the words above.
 PUNCT = [(r"\bGPT-?(\d+(?:\.\d+)?)o\b", r"GPT \1 oh"), (r"\bGPT-?(?=\d)", "GPT "),  # GPT-4o, GPT-5
@@ -57,6 +63,24 @@ def _letters(m):
     word, plural = m.group(1), m.group(2)
     spoken = " ".join(word.upper()) if not word[-1].isdigit() else " ".join(word[:-1].upper()) + " " + word[-1]
     return spoken + ("'s" if plural else "")
+
+
+# "A.I.", "G.P.T.-4", "U.S.": a full stop after every letter is a pause after every letter, so the dots go before the
+# lists above see the word. The last one stays when it also ends the sentence.
+_DOTTED_RE = re.compile(r"(?<![\w.])((?:[A-Z]\.){2,})(?=(\s*$|\s+(?:The|This|That|These|It|But|And|So|Now|Then|If|When|Why|"
+                        r"What|How|Who|We|You|He|She|They|Here|There|Or|Yes|No|Not)\b)?)", re.M)
+# "US crude" is the country; the "US" in "TELL US NOW" is a word in capitals, so a shouted neighbour leaves it alone.
+_US_RE = re.compile(r"(?:\b([A-Z]{2,})\s+)?(?<![\w.])US(?![\w])(?=(?:\s+([A-Z]{2,})\b)?)")
+
+
+def _undot(m):
+    word = m.group(1).replace(".", "")
+    return (word if word in LETTERS or word == "US" else " ".join(word)) + ("." if m.group(2) is not None else "")
+
+
+def _us(m):
+    shouted = any(w and w not in LETTERS and w not in SAY and w not in ("NATO", "OPEC") for w in m.groups())
+    return m.group(0) if shouted else m.group(0)[:-2] + "U S"
 
 
 _LETTERS_RE = re.compile(r"(?<![\w.])(" + "|".join(sorted(map(re.escape, LETTERS), key=len, reverse=True)) + r")(s)?(?![\w])")
@@ -89,6 +113,7 @@ def speakable(text, pronounce=None, tech=True):
             text = re.sub(_wb(word.strip()), say, text)
     if not tech:
         return re.sub(r"[ \t]+", " ", text).strip()
+    text = _DOTTED_RE.sub(_undot, text)
     text = re.sub(r"(?<![\w.])etc\.(?=\s+[A-Z]|\s*$)", "et cetera.", text)  # keep the full stop that ends a sentence
     for word, say in sorted(SAY.items(), key=lambda kv: -len(kv[0])):
         text = re.sub(_wb(word), say, text)
@@ -96,7 +121,7 @@ def speakable(text, pronounce=None, tech=True):
         text = re.sub(pat, say, text)
     text = re.sub(r"\bv(\d+(?:\.\d+)*)\b", r"version \1", text)
     text = _UNITS_RE.sub(lambda m: f"{m.group(1)} {UNITS[m.group(2) or m.group(3)]}", text)
-    text = _LETTERS_RE.sub(_letters, text)
+    text = _LETTERS_RE.sub(_letters, _US_RE.sub(_us, text))
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
