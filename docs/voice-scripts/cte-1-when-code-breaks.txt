@@ -1,0 +1,113 @@
+In 1996, Europe launched a brand new rocket. It lasted about thirty-seven seconds.
+No storm. No broken engine. Just one number that was too big for the box it was put in.
+That's the strange thing about software. It rarely breaks loudly. It breaks exactly the way you told it to.
+So let's walk through some of the most expensive bugs ever shipped, and what each one can teach you.
+Ready? This gets painful.
+
+The rocket was called Ariane 5, and part of its guidance code was borrowed from the older Ariane 4.
+But the new rocket flew faster, so a sixty-four bit number got squeezed into a sixteen bit space, and it didn't fit.
+The main computer gave up. And the backup? It had already failed, in exactly the same way, because it was running the same code.
+Think about that for a second.
+A copy isn't a backup if it makes the same mistake.
+
+Three years later, NASA lost a spacecraft to a unit conversion. Not a meteor. Not aliens. Units.
+One team's software spoke in pounds of force. The other team's software expected newtons.
+Nobody caught it in time, so the Mars Climate Orbiter flew far too close to the planet, and then there was only silence.
+A hundred and twenty-five million dollars, because nobody asked one boring question: which units are these?
+
+Now picture the opening bell in New York, on the first of August, 2012.
+Knight Capital has pushed new code to eight servers. Seven of them updated. One of them didn't.
+That one server wakes up some old, forgotten code, and it starts buying and selling like a maniac.
+What is it doing? Who's doing this? Turn it off. Turn it off!
+Forty-five minutes later, the company has lost four hundred and forty million dollars.
+That's almost ten million dollars a minute, and nobody in the building meant to do it.
+
+Some bugs are so small, they're almost cute.
+Open your browser console, type 0.1 plus 0.2, and press enter.
+You'd expect 0.3. What you actually get is 0.3, then a long row of zeros, and then a four.
+Is your computer bad at maths? No. It counts in twos, and in twos, one tenth never quite ends.
+It's the same reason you can't write one third as a neat decimal. Three, three, three, three, forever.
+So never store money as a floating point number. Store the cents, as whole numbers, and sleep better.
+
+Then there's the counter that ran out of numbers.
+In 2014, Gangnam Style got more views than YouTube's old counter could hold.
+The ceiling was 2,147,483,647, which is the biggest number a signed thirty-two bit integer can store.
+So YouTube moved to sixty-four bits. The new ceiling? More than nine quintillion. Go on, watch it again.
+Funny, right? Now here's the part that isn't funny.
+On the nineteenth of January, 2038, at fourteen minutes past three in the morning, UTC, a lot of old computers hit that very same wall.
+They count time in seconds, starting from 1970, and that's the second when the counter flips and jumps back to 1901.
+Your phone will be fine. The dusty box that runs a factory, a lift or a petrol pump? Maybe not.
+
+Sometimes it isn't the software at all. Sometimes it's the chip.
+In 1994, a maths professor in Virginia noticed that his Pentium was getting division wrong. Only slightly. Only sometimes.
+He checked it for months, because surely it was his own mistake. It wasn't.
+Intel said most people would never notice. People noticed. The replacements cost Intel 475 million dollars.
+One quiet man, one wrong decimal, and the patience to say: no, I'm fairly sure it's you.
+
+What about the bugs that switched off half the internet? Honestly, there are a few to choose from.
+In 2016, one developer unpublished eleven lines of code called left-pad, and suddenly thousands of projects couldn't build.
+In 2017, somebody at Amazon typed one command slightly wrong, and a huge piece of the web fell over for about four hours.
+That same winter, a tired engineer at GitLab was working late, and deleted the wrong database. Three hundred gigabytes, gone in seconds.
+They had five different ways to back it up. Not one of them was working properly.
+And then GitLab did something rare. They told everybody the truth, and they streamed the repair live.
+In 2021, Facebook, Instagram and WhatsApp simply vanished for about six hours.
+Hacked? Nope. A routine change told the rest of the internet that Facebook didn't exist anymore.
+And in July 2024, one bad update from CrowdStrike crashed about eight and a half million Windows machines.
+Airports. Hospitals. Banks. Blue screens, everywhere you looked.
+
+Okay, but why do we even call it a bug?
+You've probably heard the story about the moth. It's true, and it's lovely.
+In 1947, engineers at Harvard found a real moth stuck inside a real computer, taped it into the logbook, and wrote: first actual case of bug being found.
+But here's the twist. That joke only works because everyone was already saying bug.
+Thomas Edison was complaining about bugs back in the eighteen seventies.
+
+Now let me tell you about the best error message in history.
+July 1969. Apollo 11 is minutes from the surface of the Moon, and an alarm goes off that almost nobody recognises. Twelve oh two.
+Imagine that. You're falling toward the Moon, your computer is shouting a number at you, and the fuel is running low.
+But the software was doing exactly what it was designed to do. It had too much work, so it dropped the small jobs and kept the big one: landing.
+In Houston, a young engineer checked his handwritten list and said, we're go. We're go on that alarm.
+Three minutes later, there were footprints.
+Great software isn't software that never fails. It's software that knows what to save when it does.
+
+And my favourite repair of all time? It happened in the dark, more than twenty-four billion kilometres from here.
+In late 2023, Voyager 1 started sending home complete gibberish. The probe was forty-six years old, and one memory chip had died.
+You can't send a technician. You can't turn it off and on again. A single message takes more than twenty-two hours just to arrive.
+So a small team cut the code into pieces, tucked them into the memory that still worked, sent the fix, and waited almost two days for an answer.
+And in April 2024, Voyager said hello again. I'm not crying. You're crying.
+
+So how do you catch the next one before it catches you?
+One. Read the error. No, really. Read all of it, slowly, out loud.
+Two. Make it happen again. If you can't repeat it, you can't prove you fixed it.
+Three. Change one thing. Just one. Then look.
+Four. Ask what changed last, because something always changed last.
+Five. Explain it to a rubber duck, a flatmate or a very patient dog. Halfway through, you'll go quiet. That's the moment.
+And six? Write the test. Future you will be grateful, and future you holds grudges.
+
+Let me show you what that sounds like in real life.
+It works on my machine. Great! Then let's ship your machine.
+Wait, it passed? Why did it pass? I didn't touch anything.
+Hmm. That's odd. That's very, very odd.
+Oh no. Oh no, no, no. It was a typo. It was one missing comma, for three whole hours.
+I'm not angry. I'm just going to go outside and look at a tree.
+Yes! It's green! Everything is green! Nobody breathe.
+
+Now the calm version, because panic is where the second bug comes from.
+When something breaks in production, the first job isn't to find the cause; it's to stop the bleeding, so roll back, get people working again, and only then go looking for the reason.
+Keep one person fixing and one person talking, because silence makes customers imagine something far worse than the truth.
+Then, once it's quiet, write down what happened, in order, with times, and without blaming anyone by name, because if a single tired human can take down your whole company, the human was never the real bug.
+That's the difference between a team that learns and a team that just gets lucky for a while.
+
+And AI? AI writes bugs too. It just writes them faster, with beautiful comments.
+Ask an AI for a function, and you'll get one in four seconds. Ask it why the function fails on an empty list, and suddenly it's very sorry.
+So use it. I use it every day. But treat AI code like advice from a confident stranger at an airport.
+It might be right. You should still check the gate.
+
+Here's what I keep coming back to.
+Every one of these disasters was made by smart people, on a normal day, with a normal cup of coffee.
+A unit. A comma. A copy. A counter. A tired finger on the wrong key.
+The big failures are almost never big mistakes. They're small ones that nobody was allowed to question.
+So question them. Ask the boring thing. Be the person in the room who says, sorry, which units are these?
+
+The industry sells you the demo. We open the logs.
+This is Catch the Error. Free lessons, plain words, at catchtheerror.com.
+Tell me the worst bug you ever shipped. I'll go first. Mine had a semicolon in it.

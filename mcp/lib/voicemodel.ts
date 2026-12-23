@@ -39,6 +39,7 @@ export async function archiveModel(job: TrainJob): Promise<VoiceModel | null> {
     if (res.failed["adapter.zip"]) throw new Error(`could not store your model: ${res.failed["adapter.zip"]}`);
   }
   await putJson(meta, m);
+  await (await import("./datasets")).clearResume(m.name, "orpheus");
   // a retrain only replaces the model in use once it has been compared with it (coach.ts); a first model goes live now
   const prev = await getJson<VoiceModel>(`${LIVE}${m.name}.json`).catch(() => null);
   if (prev && prev.job !== m.job) {

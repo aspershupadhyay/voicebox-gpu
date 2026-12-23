@@ -17,7 +17,7 @@ DOTTED = re.compile(r"^\W*(?:[A-Za-z]\.){2,}$")  # Whisper's "A.I." or "U.S.": i
 HARD_GAP = 1.2   # a silence this long always ends a clip (moving to the next read-along line, a sip of water)
 LEVEL_DB = -20.0  # every clip is brought to this active-speech level, so the model hears one consistent loudness
 SNR_MIN = 28.0    # after denoising, a clean room sits well above this; below it the noise gets learnt with the voice
-REVERB_MAX = 0.55  # seconds of T60: past this the room's echo is part of every clip
+REVERB_MAX = 0.8  # seconds of T60, of the whole recording: past this the room's echo is part of every clip
 BANDWIDTH_MIN = 6000  # Hz: narrower than this is a phone line or a muffled mic
 
 
@@ -60,6 +60,20 @@ def segment(words, total_s):
         text = re.sub(r"\s+(?=[.,!?;:%’])", "", " ".join(x["w"] for x in part)).strip()
         out.append((round(s, 3), round(e, 3), text))
     return out
+
+
+def as_recorded(m, rec):
+    """A clip's measurements with the recording's own where only the recording can tell. One mic and one room made every
+    clip, and a few seconds hold too little silence, too few word endings and too narrow a mix of sounds to judge them:
+    on one clean 11-minute take the clips' "echo" read from 0.34 to 1.12 s and half of it was thrown away for nothing."""
+    m = dict(m)
+    if rec.get("noise_db") is not None and m.get("level_db") is not None:
+        m["snr_db"] = max(m.get("snr_db") or -99.0, m["level_db"] - rec["noise_db"])
+    if rec.get("reverb_s") is not None:
+        m["reverb_s"] = rec["reverb_s"]
+    if rec.get("bandwidth_hz") is not None:
+        m["bandwidth_hz"] = max(m.get("bandwidth_hz") or 0, rec["bandwidth_hz"])
+    return m
 
 
 def keep(text, dur, m):
