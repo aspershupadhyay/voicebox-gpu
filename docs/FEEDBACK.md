@@ -15,6 +15,10 @@ for. Read this before touching the dashboard. Newest first. When something here 
   Then **"do not use the cerebrium use modal if that works faster"**: Cerebrium spent 17 min installing Qwen without
   finishing (first time there, slow disk); Modal had it installed. Its Stop was also undone by a setting saved seconds
   later from an older cached copy, so it went on billing: `setPrefs` now always reads the saved settings first.
+  The first Qwen fine-tune ever finished here (sparsh, 11.64 min, 4 epochs, loss 6.43) was unusable: voice match 0.71,
+  no better than a stranger, and it never stopped talking. It was saved and went live as `ft_sparsh`, since a first
+  model isn't compared with anything. The trainer now refuses to save a voice that can't end a sentence. The Qwen
+  recipe is still unproven here: Orpheus is the one that works.
 - **"bt bro it gets turned in the colab ui bt why not here"** (2026-12-23, after the round below): Colab's own page gave
   this account an A100 that morning; every start from the studio got a 503. So "Google has none free" was too strong: it's what Colab tells the
   studio. The studio still asks through Colab's older private API (`/tun/m/assign`); Google's VS Code extension left it in

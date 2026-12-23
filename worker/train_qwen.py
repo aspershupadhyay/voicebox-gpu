@@ -107,8 +107,16 @@ def main():
     import torch
     from qwen_tts import Qwen3TTSModel
     tts = Qwen3TTSModel.from_pretrained(ckpt, device_map="cuda:0", dtype=torch.bfloat16, attn_implementation="sdpa")
-    torch.manual_seed(7)
-    wavs, sr = tts.generate_custom_voice(text=TEST_LINE, language="English", speaker=name)
+    # a voice that never learned where a sentence ends talks until the token limit: one trained on 11.6 minutes said this
+    # 7 s line for 655 s (18 min on an A10) and went live. 500 tokens = 40 s; three tries, since one can be bad luck
+    for seed in (7, 21, 63):
+        torch.manual_seed(seed)
+        wavs, sr = tts.generate_custom_voice(text=TEST_LINE, language="English", speaker=name, max_new_tokens=500)
+        if len(wavs[0]) / sr < 35:
+            break
+    else:
+        raise SystemExit("the new voice doesn't stop at the end of a sentence (3 test lines ran past 35 s), so it wasn't saved. "
+                         "Add recordings (15+ minutes kept, 30 is better) and train again, or train Orpheus")
     sf.write(os.path.join(out, "sample.wav"), wavs[0], sr)
     sample = {"text": TEST_LINE, "duration": round(len(wavs[0]) / sr, 2)}
     del tts
