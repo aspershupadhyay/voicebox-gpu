@@ -8,6 +8,7 @@
 //   - temporary uploads (uploads/) older than a day
 //   - a file's bytes, poster and photo thumbnails once its row is gone (deleted before this ran, or a half-finished
 //     upload older than a day)
+//   - the checkpoints of a training that's over (resume/<name>/<engine>.*, 3-6 GB), and any older than a week
 //   - the call log past 31 days (it's read back 31 days at most)
 // The caches are left alone while a GPU is working, so a runtime never loses a cache it's reading.
 import { createHash } from "node:crypto";
@@ -15,6 +16,20 @@ import { delObjs, listObjs, type StoredObj } from "./store";
 
 const DAY = 864e5;
 const thumbOf = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 24);
+
+/** Training checkpoints nothing will pick up: the worker said the run is over after it was last sent, or a week passed. */
+export function deadCheckpoints(objs: StoredObj[], now = Date.now()) {
+  const runs = new Map<string, StoredObj[]>();
+  for (const o of objs) {
+    const base = /^(resume\/[^/]+\/[a-z]+)\.(?:zip|pending\.json|state\.json|scores\.json)$/.exec(o.key)?.[1];
+    if (base) runs.set(base, [...(runs.get(base) ?? []), o]);
+  }
+  return [...runs].flatMap(([base, l]) => {
+    const at = (x: string) => l.find((o) => o.key === `${base}.${x}`)?.modified;
+    const over = at("state.json"), sent = at("pending.json");
+    return (over && (!sent || over > sent)) || Math.max(...l.map((o) => o.modified)) < now - 7 * DAY ? l : [];
+  });
+}
 
 type Found = { what: string; keys: string[]; bytes: number };
 
@@ -27,9 +42,9 @@ async function busyGpu() {
 /** What can go, by kind, without deleting anything. */
 export async function findWaste(now = Date.now()): Promise<{ gpu_busy: boolean; found: Found[] }> {
   const pick = (what: string, objs: StoredObj[]): Found => ({ what, keys: objs.map((o) => o.key), bytes: objs.reduce((n, o) => n + o.size, 0) });
-  const [toolchain, compile, staging, uploads, media, posters, thumbs, logs, gpuBusy] = await Promise.all([
+  const [toolchain, compile, staging, uploads, media, posters, thumbs, logs, resume, gpuBusy] = await Promise.all([
     listObjs("cache/toolchain/"), listObjs("cache/compile/"), listObjs("workspace/downloads/"), listObjs("uploads/"),
-    listObjs("workspace/media/"), listObjs("workspace/posters/"), listObjs("cache/thumbs/"), listObjs("auto/log/"),
+    listObjs("workspace/media/"), listObjs("workspace/posters/"), listObjs("cache/thumbs/"), listObjs("auto/log/"), listObjs("resume/"),
     busyGpu().catch(() => true), // can't tell: assume it's working
   ]);
   const found: Found[] = [];
@@ -52,6 +67,7 @@ export async function findWaste(now = Date.now()): Promise<{ gpu_busy: boolean; 
     const id = /^workspace\/downloads\/([^/]+)\//.exec(o.key)?.[1];
     return !!id && !running.has(id); // cookies.txt sits beside them, not inside one
   })));
+  found.push(pick("checkpoints of finished trainings (resume)", deadCheckpoints(resume, now)));
   found.push(pick("temporary uploads (uploads)", uploads.filter((o) => now - o.modified > DAY)));
 
   // bytes whose file is gone: every row's key, straight from the database

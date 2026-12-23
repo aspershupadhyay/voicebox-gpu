@@ -357,11 +357,12 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
     "my_voices",
     {
       title: "List the user's recorded voices",
-      description: "The studio's voices. recorded: voices recorded in the dashboard (Voices page); use a name as `voice` with engine qwen (best match) or chatterbox (Hindi, emotion dial). trained: each person's own trained model; use its name as `voice` with engine myvoice (the most natural English read). fine_tuned: fine-tuned Qwen3-TTS voices; use ft_<name> as `voice` with engine qwen.",
-      inputSchema: z.object({}),
+      description: "The studio's voices. recorded: voices recorded in the dashboard (Voices page); use a name as `voice` with engine qwen (best match) or chatterbox (Hindi, emotion dial). trained: each person's own trained model; use its name as `voice` with engine myvoice (the most natural English read). fine_tuned: fine-tuned Qwen3-TTS voices; use ft_<name> as `voice` with engine qwen. delete_fine_tuned: delete one of those Qwen voices for good (~3.5 GB), only when the user asks; trained and recorded voices can't be deleted from here.",
+      inputSchema: z.object({ delete_fine_tuned: z.string().regex(/^ft_[a-z0-9][a-z0-9_-]{0,40}$/).optional().describe("ft_<name>: delete this fine-tuned Qwen voice for good (only when the user asks)") }),
     },
-    async () => {
+    async ({ delete_fine_tuned }) => {
       try {
+        if (delete_fine_tuned) return text(await (await import("@/lib/qwenmodels")).deleteQwenModel(delete_fine_tuned.slice(3)));
         const { listQwenModels } = await import("@/lib/qwenmodels");
         const [recorded, trained, tuned] = await Promise.all([listMyVoices(false), listModels().catch(() => []), listQwenModels().catch(() => [])]);
         return text({ recorded: recorded.map((v) => ({ name: v.name, label: v.label, seconds: v.duration, transcript: v.transcript })),
@@ -531,12 +532,19 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
         name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/).optional().describe("dataset name = whose voice (each person has their own, e.g. their first name); default me"),
         add_urls: z.array(z.string().url()).max(20).optional().describe("recordings to add"),
         auto_train: z.boolean().optional().describe("start training on the whole dataset once these are stored, if it has 15+ minutes"),
+        set_aside: z.array(z.string().regex(/^[a-f0-9]{12}$/)).max(50).optional().describe("sessions (their job ids) to leave out of training, kept in storage: the older version of a recording that's being added again"),
+        bring_back: z.array(z.string().regex(/^[a-f0-9]{12}$/)).max(50).optional().describe("sessions set aside, to train on again"),
         wait_seconds: z.number().min(0).max(MAX_WAIT).optional(),
       }),
     },
-    async ({ name, add_urls, auto_train, wait_seconds }) => {
+    async ({ name, add_urls, auto_train, set_aside, bring_back, wait_seconds }) => {
       try {
         const ds = name ?? "me";
+        if (set_aside?.length || bring_back?.length) {
+          const { setAside } = await import("@/lib/datasets");
+          if (set_aside?.length) await setAside(ds, set_aside, true);
+          if (bring_back?.length) await setAside(ds, bring_back, false);
+        }
         if (add_urls?.length) {
           const job = await call<Job>("/jobs", { body: { kind: "dataset", name: ds, sources: add_urls.map((url, i) => ({ url, name: `recording ${i + 1}` })), label: `Dataset · ${ds}`, auto_train } });
           const j = await waitFor(job.id, wait_seconds ?? 10);

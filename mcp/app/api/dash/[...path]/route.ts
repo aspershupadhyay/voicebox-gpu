@@ -718,6 +718,8 @@ export async function POST(req: Request, ctx: Ctx) {
       }
       return Response.json({ error: "not found" }, { status: 404 });
     }
+    if (a === "datasets" && b && VOICE_RE.test(b) && ID.test(String(c ?? ""))) // leave a session out of training, or bring it back
+      return Response.json(await (await import("@/lib/datasets")).setAside(b, [String(c)], body.aside === true));
     if (a === "colab") {
       // the GPU from the app: connect Colab once, then start / stop runtimes, read the balance, set reminders
       const colab = await import("@/lib/colab");
@@ -856,6 +858,7 @@ export async function DELETE(req: Request, ctx: Ctx) {
   if (a === "publish") return (await import("@/lib/publish/api")).publishDelete(g.path.slice(1)).catch((e) => err(e));
   if (a === "downloads" && !b) return Response.json(await (await import("@/lib/downloads")).clearDownloads(new URL(req.url).searchParams.has("all"))); // the history; the files stay
   if (a === "downloads" && b && ID.test(b)) return Response.json({ ok: await (await import("@/lib/downloads")).forgetDownload(b) }); // off the list, with its leftovers; the files stay
+  if (a === "qmodels" && b && VOICE_RE.test(b)) return Response.json(await (await import("@/lib/qwenmodels")).deleteQwenModel(b));
   if (a === "datasets" && b && VOICE_RE.test(b) && ID.test(String(g.path[2] ?? ""))) {
     await deleteDatasetPart(b, String(g.path[2]));
     return Response.json({ ok: true });

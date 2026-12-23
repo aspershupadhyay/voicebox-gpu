@@ -19,7 +19,7 @@ import Link from "next/link";
 import { PageHeader } from "./ui";
 import { Select } from "./pop";
 
-type Part = { job: string; clips: number; minutes: number; input_minutes: number; dropped: Record<string, number>; created: number;
+type Part = { aside?: boolean; job: string; clips: number; minutes: number; input_minutes: number; dropped: Record<string, number>; created: number;
   sources: { name: string; duration: number; clips: number }[]; auto_train?: { job?: string; skipped?: string } };
 type Dataset = { name: string; parts: Part[]; clips: number; minutes: number };
 type Model = { name: string; job: string; created: number; clips: number; minutes: number; epochs: number; loss: number;
@@ -347,6 +347,10 @@ function Train({ name, minutes, follow, head, engine, onTrained }: { name: strin
         <div className="stack" style={{ gap: 8, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
           <div className="row between small"><b>Current {qwen ? "Qwen voice" : "model"} · {qwen ? `ft_${model.name}` : model.name}</b>
             <span className="dim">{model.minutes.toFixed(1)} min · {model.clips} clips · {model.best_epoch ? `best of ${model.epochs} epochs: ${model.best_epoch}` : `${model.epochs} epochs`} · loss {model.loss.toFixed(3)}{model.flow_clips ? " · flow" : ""} · {new Date(model.created).toLocaleDateString()}</span></div>
+          {qwen && <button className="ghost xs" style={{ alignSelf: "flex-start" }} onClick={async () => {
+            if (!(await confirm({ title: `Delete ft_${model.name}?`, body: "The fine-tuned Qwen voice goes for good (about 3.5 GB). The Orpheus model stays.", confirm: "Delete", danger: true }))) return;
+            try { await api(`qmodels/${model.name}`, { method: "DELETE" }); loadModel(); } catch (e) { setErr((e as Error).message); }
+          }}>Delete this voice</button>}
           {model.sample_url && <><span className="dim tiny">“{model.sample?.text}”</span><Player src={model.sample_url} compact /></>}
           {!!model.listening?.length && (
             <div className="tiny dim">Picked by listening: {model.listening.map((e) => (
@@ -818,6 +822,8 @@ export default function MyModel() {
                     <span>{p.sources.map((s) => s.name).join(", ")}</span>
                     <span className="row" style={{ gap: 10 }}>
                       <span className="dim">{p.minutes.toFixed(1)} of {p.input_minutes.toFixed(1)} min kept{Object.keys(p.dropped).length ? ` · dropped ${Object.entries(p.dropped).map(([k, v]) => `${v} ${k}`).join(", ")}` : ""}</span>
+                      {p.aside && <span className="pill">not trained on</span>}
+                      <button className="ghost xs" onClick={async () => { await api(`datasets/${name}/${p.job}`, { body: { aside: !p.aside } }); refresh(); }}>{p.aside ? "Use again" : "Set aside"}</button>
                       <button className="icon-btn danger-h" aria-label="Remove session" onClick={async () => { if (await confirm({ title: "Remove this session from the dataset?", confirm: "Remove", danger: true })) { await api(`datasets/${name}/${p.job}`, { method: "DELETE" }); refresh(); } }}><TrashSimple size={14} /></button>
                     </span>
                   </div>
