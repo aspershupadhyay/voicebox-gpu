@@ -4,7 +4,7 @@
 //   qmodels/live/<name>.json          which job is <name>'s fine-tuned voice now (training again replaces it)
 // The voice is ft_<name> on the qwen engine. Jobs that use one carry signed links to them (qmodels), and the worker
 // downloads each model once.
-import { delPrefix, getJson, listObjs, presign, putJson } from "./store";
+import { delObjs, delPrefix, getJson, listObjs, presign, putJson } from "./store";
 import { call } from "./worker";
 
 export type QwenModel = { name: string; job: string; created: number; clips: number; minutes: number; epochs: number; steps: number;
@@ -75,6 +75,15 @@ export async function qwenModelLinks() {
   const out: Record<string, { job: string; url: string }> = {};
   for (const m of await listQwenModels()) out[m.name] = { job: m.job, url: await presign(`${dir(m)}qmodel.zip`, "GET", 24 * 3600) };
   return out;
+}
+
+/** Delete <name>'s fine-tuned Qwen voice for good, every version of it (~3.5 GB each). Their Orpheus model isn't touched. */
+export async function deleteQwenModel(name: string) {
+  const m = await getJson<QwenModel>(`${LIVE}${name}.json`).catch(() => null);
+  if (!m) throw new Error(`there's no fine-tuned Qwen voice ft_${name}`);
+  await delObjs([`${LIVE}${name}.json`]);
+  await delPrefix(`qmodels/${name}/`);
+  return { deleted: `ft_${name}`, trained: new Date(m.created).toISOString().slice(0, 10) };
 }
 
 /** Storage clean-up for one person: keep the model in use and the 1 newest others (the one before it, a candidate

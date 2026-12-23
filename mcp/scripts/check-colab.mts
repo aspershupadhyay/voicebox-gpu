@@ -167,5 +167,28 @@ ok(sess()?.last_active === at, "pressed again while it boots: no second worker")
 await online(); await resumeTraining(boot, "NVIDIA A100-SXM4-40GB");
 ok(jobs.length === 1 && jobs[0].engine === "qwen", "its worker comes online: the training starts");
 
+// 12. an older version of a recording set aside: kept, but not counted and not trained on
+const { datasetManifest, listDataset, setAside } = await import("../lib/datasets");
+setj("datasets/bo/aaaaaaaaaaaa.json", { job: "aaaaaaaaaaaa", name: "bo", clips: 39, minutes: 6.4, created: 1, sources: [] });
+setj("datasets/bo/bbbbbbbbbbbb.json", { job: "bbbbbbbbbbbb", name: "bo", clips: 68, minutes: 10.7, created: 2, sources: [] });
+await setAside("bo", ["aaaaaaaaaaaa"], true);
+let bo = await listDataset("bo"); const man = await datasetManifest("bo");
+ok(bo.clips === 68 && bo.minutes === 10.7 && bo.parts.length === 2 && man.parts.length === 1 && man.parts[0].job === "bbbbbbbbbbbb", "a session set aside is kept, but not counted and not trained on", bo);
+await setAside("bo", ["aaaaaaaaaaaa"], false); bo = await listDataset("bo");
+ok(bo.clips === 107, "brought back: trained on again");
+// 13. checkpoints: a finished run's go, one still running or waiting to restart stays
+const { deadCheckpoints } = await import("../lib/janitor");
+const T0 = Date.now(), ob = (key: string, ago: number) => ({ key, size: 1, modified: T0 - ago }) as Parameters<typeof deadCheckpoints>[0][number];
+const gone = deadCheckpoints([ob("resume/a/qwen.zip", 9e6), ob("resume/a/qwen.pending.json", 9e6), ob("resume/a/qwen.state.json", 8e6), // finished
+  ob("resume/a/orpheus.zip", 5e5), ob("resume/a/orpheus.pending.json", 9e5), ob("resume/a/orpheus.state.json", 9e6), // sent again after the last one ended
+  ob("resume/b/orpheus.zip", 3e6), ob("resume/b/orpheus.pending.json", 4e6), // cut off, to be picked up
+  ob("resume/c/orpheus.zip", 8 * 864e5), ob("resume/c/orpheus.scores.json", 8 * 864e5)], T0).map((o) => o.key);
+ok(gone.length === 5 && gone.every((k) => k.startsWith("resume/a/qwen") || k.startsWith("resume/c/")), "only finished or week-old checkpoints are cleaned", gone);
+// 14. a fine-tuned Qwen voice can be deleted, and only that
+const { deleteQwenModel } = await import("../lib/qwenmodels");
+for (const k of ["qmodels/live/bo.json", "qmodels/bo/j1/qmodel.zip", "qmodels/live/al.json", "qmodels/al/j2/qmodel.zip", "models/bo/j3/adapter.zip"]) setj(k, { name: "bo", job: "j1", created: 1 });
+await deleteQwenModel("bo");
+ok(!mem.has("qmodels/live/bo.json") && !mem.has("qmodels/bo/j1/qmodel.zip") && mem.has("qmodels/al/j2/qmodel.zip") && mem.has("models/bo/j3/adapter.zip"), "deleting ft_bo leaves the other voices and bo's Orpheus model");
+
 console.log(fails ? `\n${fails} failed` : "\nall good");
 process.exit(fails ? 1 : 0);

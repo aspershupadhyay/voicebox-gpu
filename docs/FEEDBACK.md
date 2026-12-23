@@ -6,6 +6,12 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"retrain on modal gpus and make sure give me the quality output"** (2026-12-24, with two full recordings, one of them
+  in the dataset already as its half-cut version): the upload was refused, storage was at 18.2 of 9 GB, 10 GB of it left
+  by the trainings of the day before. The clean-up (`storage clean`, nightly) now removes the checkpoints of finished
+  trainings (`deadCheckpoints`, `lib/janitor.ts`), and a fine-tuned Qwen voice can be deleted (the voice's card, or
+  `my_voices delete_fine_tuned`). A session can be set aside (Sessions → Set aside, `voice_dataset set_aside`): kept, but
+  not trained on, so a recording added again doesn't teach its clips twice or put a held-out clip's twin in the training.
 - **"the audio i gave you it pretty clean and the amazing … so no bs cuts and all cus its making it shit … i need good
   quality of training"** (2026-12-23): the owner was right. The dataset step measured echo on each clip, and on one clean
   11-minute take the same voice in the same room read from 0.34 to 1.12 s, so 30 clips (4.6 of 11 minutes) went as
@@ -16,6 +22,8 @@ for. Read this before touching the dashboard. Newest first. When something here 
   `em-2-the-price-of-everything`), about 10 minutes and under 9,800 characters each, in each brand's own voice, true
   stories only, none of them used in a post or an earlier script. `ai-terms-10min.txt` wasn't recorded for Sparsh yet.
   KGB, UTC, IP, ID, LM, USSR, MI6 and a few more are spelled out by the lexicon now.
+  Then **"give me one scripts under 9800 chars"**: `both-brands-10min.txt`, the strongest parts of all four in one take, with
+  AI and GPT in every position. One script at a time is what the owner wants, not a stack of them.
 - **"i want you to train it on cerebras or other … they also offer powerful gpus right so then go ahead"** (2026-12-23,
   meaning Cerebrium): when Colab has no A100, a Qwen fine-tune can run on Cerebrium's L40S (or Modal's A10), with
   "Training and video on the cloud GPUs too" on. `train_voice` refused it ("No GPU is on") whenever the cloud GPU was

@@ -8,6 +8,9 @@ export type DatasetPart = {
   created: number; sources: { name: string; duration: number; clips: number; cleanup?: unknown }[];
   // set once for a batch sent with auto_train: the train job it started, or why it didn't
   auto_train?: { job?: string; skipped?: string };
+  // left out of training but kept: an older version of a recording that's in again (the same clips twice weigh double,
+  // and one held out to judge the epochs would have its twin in the training)
+  aside?: boolean;
 };
 type DatasetJob = { id: string; voice: string; status: string; auto_train?: boolean; dataset?: Omit<DatasetPart, "job" | "created" | "sources">; results: DatasetPart["sources"] };
 
@@ -39,13 +42,25 @@ export async function listDataset(name: string) {
   const keys = (await listObjs(dir(name))).map((o) => o.key).filter((k) => k.endsWith(".json"));
   const parts = (await Promise.all(keys.map((k) => getJson<DatasetPart>(k).catch(() => null)))).filter(Boolean) as DatasetPart[];
   parts.sort((a, b) => a.created - b.created);
-  return { name, parts, clips: parts.reduce((s, p) => s + p.clips, 0), minutes: Math.round(parts.reduce((s, p) => s + p.minutes, 0) * 100) / 100 };
+  const used = parts.filter((p) => !p.aside); // the totals are what a training would learn from
+  return { name, parts, clips: used.reduce((s, p) => s + p.clips, 0), minutes: Math.round(used.reduce((s, p) => s + p.minutes, 0) * 100) / 100 };
+}
+
+/** Leave sessions out of training (or bring them back). Nothing is deleted. */
+export async function setAside(name: string, jobs: string[], aside: boolean) {
+  for (const job of jobs) {
+    const key = `${dir(name)}${job}.json`;
+    const p = await getJson<DatasetPart>(key);
+    if (!p) throw new Error(`${name} has no session ${job}`);
+    await putJson(key, { ...p, aside });
+  }
+  return listDataset(name);
 }
 
 /** What the training notebook downloads: every part's zip as a 12 h link. */
 export async function datasetManifest(name: string) {
   const d = await listDataset(name);
-  return { ...d, parts: await Promise.all(d.parts.map(async (p) => ({ job: p.job, clips: p.clips, minutes: p.minutes, url: await presign(`${dir(name)}${p.job}.zip`, "GET", 12 * 3600) }))) };
+  return { ...d, parts: await Promise.all(d.parts.filter((p) => !p.aside).map(async (p) => ({ job: p.job, clips: p.clips, minutes: p.minutes, url: await presign(`${dir(name)}${p.job}.zip`, "GET", 12 * 3600) }))) };
 }
 
 /** The worker body for a train job on everything collected for name: every session travels as a signed link. */

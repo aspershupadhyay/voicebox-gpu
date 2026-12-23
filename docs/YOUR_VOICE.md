@@ -63,6 +63,8 @@ Everything below runs on free compute.
    brought to the same loudness (-20 dB speech level). Noise, echo and muffled sound are judged once for the whole
    recording, never clip by clip (a few seconds can't be measured: a clean take used to lose half its clips to "echo");
    a clean recording keeps everything but clips that are distorted or whose words don't match the audio.
+   Adding a recording again (a longer or uncut version)? *Set aside* the older session first (Sessions): it's kept but
+   not trained on, so no clip counts twice.
    A file that can't be read is skipped with a note instead of failing the batch, and if nothing at all is usable the
    error says why clips were dropped (your takes stay saved on the device to try again). The meter shows minutes collected: 15 works, 30 is
    good, 60 is best. Same mic and room every session.
