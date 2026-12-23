@@ -570,7 +570,7 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
         const d = await listDataset(name);
         if (!d.clips) throw new Error(`${name} has no clips yet: add recordings with voice_dataset first`);
         const note = d.minutes < TRAIN_MIN_MINUTES ? `only ${d.minutes} min: it trains, but ${TRAIN_MIN_MINUTES}+ min sounds much more like the speaker` : undefined;
-        const running = (await call<{ jobs: { kind: string; voice: string; status: string; id: string }[] }>("/jobs")).jobs
+        const running = (await (await import("@/lib/worker")).liveJobs<{ kind: string; voice: string; status: string; id: string }>())
           .find((j) => j.kind === "train" && j.voice === name && ["queued", "running"].includes(j.status) && ((j as { train_engine?: string }).train_engine ?? "orpheus") === (engine ?? "orpheus"));
         if (running) return text({ already_training: running.id, next: `Call get_job with job_id "${running.id}" to follow it.` });
         return text({ ...withHint(await call<Job>("/jobs", { body: await trainJobBody(name, undefined, engine ?? "orpheus") })), note });
