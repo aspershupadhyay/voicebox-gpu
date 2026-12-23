@@ -191,6 +191,15 @@ export async function testModal(budgetMs?: number, cloud: Cloud = "modal") {
     worker_version: h.version ?? null, engines: h.engines ?? {}, url };
 }
 
+/** The jobs on every GPU that has work, and none when no GPU does: a cloud GPU that's asleep or awake but idle isn't
+ *  asked (it would never fall asleep), which is no reason to refuse the job about to be sent to it. */
+export async function liveJobs<J>(): Promise<J[]> {
+  try { return (await call<{ jobs?: J[] }>("/jobs")).jobs ?? []; } catch (e) {
+    if (e instanceof WorkerOffline) return [];
+    throw e;
+  }
+}
+
 function offline(s: GpuState) {
   const parts = [s.colab.online ? null : "Colab is off", s.kaggle.configured && !s.kaggle.online ? (s.kaggle.starting_since ? "Kaggle is starting" : "Kaggle is off") : null, ...CLOUDS.filter((c) => s[c].configured).map((c) => `${NAME[c]} is ${s[c].over ? "past its monthly cap" : "asleep"}`)].filter(Boolean);
   return `No GPU is on (${parts.join(", ")}). Start Colab in Settings → GPU & engines, or send a job and a cloud GPU wakes for it.`;

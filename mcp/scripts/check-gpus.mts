@@ -37,7 +37,7 @@ const colab = await fake("colab"), modal = await fake("modal");
 process.env.MODAL_WORKER_URL = modal.url;
 const reg = await import("../lib/registry");
 const gp = await import("../lib/gpus");
-const { call } = await import("../lib/worker");
+const { call, liveJobs } = await import("../lib/worker");
 await fs.rm("/tmp/voicebox-worker.json", { force: true }); await fs.rm("/tmp/voicebox-worker.json.modal", { force: true });
 const beat = (b: "colab" | "modal", ago = 0) => reg.saveWorker({ url: b === "colab" ? colab.url : modal.url, started_at: Date.now() / 1000 - 600, last_seen: Date.now() - ago }, b);
 const prefs = async (p: Record<string, unknown>) => { mem.set("voicebox/gpu-prefs.json", JSON.stringify({ ...gp.DEFAULT_PREFS, ...p })); await new Promise((r) => setTimeout(r, 4100)); };
@@ -144,6 +144,7 @@ await new Promise((r) => setTimeout(r, 3100)); // job notes are cached 3 s
 reset(); cere.hits = [];
 for (const p of ["/health", "/metrics", "/jobs"]) await call(p).catch(() => null);
 ok(!modal.hits.length && !cere.hits.length, "status, metrics and the job list never reach an awake but idle cloud GPU");
+ok((await liveJobs()).length === 0 && !modal.hits.length && !cere.hits.length, "with only an idle cloud GPU, there are no jobs running (training on it isn't refused)");
 await reg.saveWorker({ url: modal.url, started_at: Date.now() / 1000 - 600, last_seen: Date.now(), running: 1, queue: 0 }, "modal");
 reset();
 await call("/jobs").catch(() => null);

@@ -1,7 +1,7 @@
 // Training data for your own voice model, kept in R2: datasets/<name>/<job>.zip (24 kHz clips + metadata.csv, built by
 // the worker's dataset job) and <job>.json (what went in, what was kept). A train job reads the manifest.
 import { delObjs, getJson, listObjs, presign, putJson } from "./store";
-import { call } from "./worker";
+import { call, liveJobs } from "./worker";
 
 export type DatasetPart = {
   job: string; name: string; clips: number; minutes: number; input_minutes: number; dropped: Record<string, number>;
@@ -169,7 +169,7 @@ export async function autoTrain(job: DatasetJob, part: DatasetPart): Promise<Dat
   } else if (last && fresh < RETRAIN_MINUTES) {
     result = { skipped: `${fresh} new minutes since the current model; it retrains at ${RETRAIN_MINUTES}` };
   } else {
-    const { jobs } = await call<{ jobs: { kind: string; voice: string; status: string }[] }>("/jobs");
+    const jobs = await liveJobs<{ kind: string; voice: string; status: string }>();
     if (jobs.some((j) => j.kind === "train" && j.voice === job.voice && ["queued", "running"].includes(j.status))) {
       result = { skipped: "already training" };
     } else {

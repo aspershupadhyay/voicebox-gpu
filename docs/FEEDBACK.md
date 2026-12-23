@@ -6,6 +6,12 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"i want you to train it on cerebras or other … they also offer powerful gpus right so then go ahead"** (2026-12-23,
+  meaning Cerebrium): when Colab has no A100, a Qwen fine-tune can run on Cerebrium's L40S (or Modal's A10), with
+  "Training and video on the cloud GPUs too" on. `train_voice` refused it ("No GPU is on") whenever the cloud GPU was
+  asleep or idle, because it first asked which jobs were running; it now counts that as none (`liveJobs`,
+  `lib/worker.ts`). To send one job there without moving everything: `prefer` that GPU, send it, put `prefer` back (the
+  job's follow-ups stay with the GPU that has it).
 - **"bt bro it gets turned in the colab ui bt why not here"** (2026-12-23, after the round below): Colab's own page gave
   this account an A100 that morning; every start from the studio got a 503. So "Google has none free" was too strong: it's what Colab tells the
   studio. The studio still asks through Colab's older private API (`/tun/m/assign`); Google's VS Code extension left it in
