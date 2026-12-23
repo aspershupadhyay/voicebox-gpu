@@ -16,6 +16,8 @@ for. Read this before touching the dashboard. Newest first. When something here 
   `em-2-the-price-of-everything`), about 10 minutes and under 9,800 characters each, in each brand's own voice, true
   stories only, none of them used in a post or an earlier script. `ai-terms-10min.txt` wasn't recorded for Sparsh yet.
   KGB, UTC, IP, ID, LM, USSR, MI6 and a few more are spelled out by the lexicon now.
+  Then **"give me one scripts under 9800 chars"**: `both-brands-10min.txt`, the strongest parts of all four in one take, with
+  AI and GPT in every position. One script at a time is what the owner wants, not a stack of them.
 - **"i want you to train it on cerebras or other … they also offer powerful gpus right so then go ahead"** (2026-12-23,
   meaning Cerebrium): when Colab has no A100, a Qwen fine-tune can run on Cerebrium's L40S (or Modal's A10), with
   "Training and video on the cloud GPUs too" on. `train_voice` refused it ("No GPU is on") whenever the cloud GPU was
