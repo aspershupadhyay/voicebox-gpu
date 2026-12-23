@@ -56,12 +56,14 @@ export async function trainJobBody(name: string, label?: string, engine: "orpheu
   const k = `${RESUME}${name}/${engine}`;
   await putJson(`${k}.pending.json`, { name, engine, label, boot: 0, tries, at: Date.now() } satisfies PendingTrain);
   const resume = { get: await presign(`${k}.zip`, "GET", 24 * 3600), put: await presign(`${k}.zip`, "PUT", 24 * 3600),
-    state: await presign(`${k}.state.json`, "PUT", 24 * 3600) };
+    state: await presign(`${k}.state.json`, "PUT", 24 * 3600),
+    scores_get: await presign(`${k}.scores.json`, "GET", 24 * 3600), scores_put: await presign(`${k}.scores.json`, "PUT", 24 * 3600) };
   return { kind: "train", name, engine, parts: d.parts.map((p) => ({ url: p.url })), minutes: d.minutes, label, resume };
 }
 
 // Training that survives the GPU going away (worker/resume.py): resume/<name>/<engine>.zip is the newest checkpoint,
-// .pending.json a run that hasn't finished (and on which runtime it ran), .state.json what the worker said at the end.
+// .pending.json a run that hasn't finished (and on which runtime it ran), .state.json what the worker said at the end,
+// .scores.json the epochs the listening test has judged so far.
 // A runtime that dies mid-run leaves .pending.json behind: the next runtime's heartbeat starts the run again and the
 // trainer carries on from the checkpoint.
 const RESUME = "resume/";
@@ -115,7 +117,7 @@ export async function resumeTraining(boot: number, gpu = "") {
     const base = key.slice(0, -".pending.json".length);
     const end = await getJson<{ state: string; t: number }>(`${base}.state.json`).catch(() => null);
     if (end && end.t * 1000 > p.at) {  // finished, cancelled or failed for good: nothing to resume
-      await delObjs([key, ...(end.state === "done" ? [`${base}.zip`] : [])]);
+      await delObjs([key, ...(end.state === "done" ? [`${base}.zip`, `${base}.scores.json`] : [])]);
       continue;
     }
     if (await running(p.name)) {

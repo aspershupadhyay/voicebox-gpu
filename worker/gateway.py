@@ -4230,9 +4230,9 @@ def make_train_job(body):
 
 
 def _resume_links(r):
-    """Signed links for the training checkpoint (resume.py): get, put and state, each https or left out."""
+    """Signed links for the training checkpoint (resume.py): get, put, state and the scores, each https or left out."""
     r = r if isinstance(r, dict) else {}
-    return {k: r[k] for k in ("get", "put", "state") if isinstance(r.get(k), str) and r[k].startswith("https://")}
+    return {k: r[k] for k in ("get", "put", "state", "scores_get", "scores_put") if isinstance(r.get(k), str) and r[k].startswith("https://")}
 
 
 def _train_over(job, ok):

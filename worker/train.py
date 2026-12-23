@@ -275,7 +275,7 @@ def main():
     saved = sorted(glob.glob(os.path.join(ckpts, "checkpoint-*")), key=lambda d: int(d.rsplit("-", 1)[1]))
     if len(saved) > 1 and held_rows:
         try:
-            listen = pick_by_listening(model, saved, held_rows, speak, decode, report, work)
+            listen = pick_by_listening(model, saved, held_rows, speak, decode, report, work, saver)
             scored = [x for x in listen if x.get("score") is not None]
             if scored:
                 top = max(scored, key=lambda x: (x["score"], -(evals[x["epoch"] - 1] if x["epoch"] - 1 < len(evals) else 0)))
@@ -323,10 +323,16 @@ def load_epoch(model, ckpt):
         set_peft_model_state_dict(model, load_file(f))
 
 
-def pick_by_listening(model, saved, held_rows, speak, decode, report, work):
+def pick_by_listening(model, saved, held_rows, speak, decode, report, work, saver=None):
     """Score every saved epoch on the same held-out sentences: script accuracy (Whisper large-v3-turbo) and voice match
     (WavLM speaker embeddings vs your real take of that sentence, decoded through the same codec so only the voice
-    differs). Returns [{epoch, match, similarity, score}]."""
+    differs). Returns [{epoch, match, similarity, score}]. Each epoch's scores are saved as they land: a run started
+    again after its GPU was taken away only judges the rest."""
+    judged = saver.scores() if saver else {}
+    if judged:
+        print(f"[train] already judged: epochs {sorted(judged)}", flush=True)
+    if all(e in judged for e in range(1, len(saved) + 1)):
+        return [judged[e] for e in range(1, len(saved) + 1)]
     import numpy as np
     import torch
     import quality
@@ -350,6 +356,9 @@ def pick_by_listening(model, saved, held_rows, speak, decode, report, work):
         refs.append(emb(real) if real is not None and len(real) > 2400 else None)
     out = []
     for e, ck in enumerate(saved, 1):
+        if e in judged:
+            out.append(judged[e])
+            continue
         report("listening", e - 1, len(saved), detail=f"listening to epoch {e} of {len(saved)}")
         load_epoch(model, ck)
         texts, sims = [], []
@@ -367,6 +376,8 @@ def pick_by_listening(model, saved, held_rows, speak, decode, report, work):
         out.append({"epoch": e, "match": round(match, 3) if match is not None else None, "similarity": round(sim, 3) if sim is not None else None,
                     "score": quality.take_score(match, sim, None) if match is not None else None})
         print(f"[train] epoch {e}: {out[-1]}", flush=True)
+        if saver:
+            saver.save_scores(out)
     del asr, sv
     torch.cuda.empty_cache()
     return out
