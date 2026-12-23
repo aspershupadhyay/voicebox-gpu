@@ -149,5 +149,9 @@ await reg.saveWorker({ url: modal.url, started_at: Date.now() / 1000 - 600, last
 reset();
 await call("/jobs").catch(() => null);
 ok(modal.hits.includes("GET /jobs") && !cere.hits.includes("GET /jobs"), "the job list asks a cloud GPU only while it's busy");
+// 15. a change saved elsewhere in the last seconds survives the next change here (a Stop was lost that way)
+await gp.getPrefs();
+mem.set("voicebox/gpu-prefs.json", JSON.stringify({ ...gp.DEFAULT_PREFS, cerebrium_stop_at: 123 }));
+ok((await gp.setPrefs({ prefer: "modal" })).cerebrium_stop_at === 123, "a Stop saved by another instance isn't undone by the next setting change");
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);

@@ -12,6 +12,9 @@ for. Read this before touching the dashboard. Newest first. When something here 
   asleep or idle, because it first asked which jobs were running; it now counts that as none (`liveJobs`,
   `lib/worker.ts`). To send one job there without moving everything: `prefer` that GPU, send it, put `prefer` back (the
   job's follow-ups stay with the GPU that has it).
+  Then **"do not use the cerebrium use modal if that works faster"**: Cerebrium spent 17 min installing Qwen without
+  finishing (first time there, slow disk); Modal had it installed. Its Stop was also undone by a setting saved seconds
+  later from an older cached copy, so it went on billing: `setPrefs` now always reads the saved settings first.
 - **"bt bro it gets turned in the colab ui bt why not here"** (2026-12-23, after the round below): Colab's own page gave
   this account an A100 that morning; every start from the studio got a 503. So "Google has none free" was too strong: it's what Colab tells the
   studio. The studio still asks through Colab's older private API (`/tun/m/assign`); Google's VS Code extension left it in

@@ -74,6 +74,9 @@ export async function getPrefs(): Promise<GpuPrefs> {
 
 /** Validate and merge a change; unknown keys and bad values are dropped. `hello` and `stop` act on `cloud` (default Modal). */
 export async function setPrefs(patch: Record<string, unknown>): Promise<GpuPrefs> {
+  // read afresh: another instance may have saved a change in the last seconds, and merging into this one's cached copy
+  // would undo it (a Cerebrium Stop was lost to a `prefer` change 6 s later, and it went on billing)
+  prefsCache = null;
   const next = { ...(await getPrefs()) };
   if (typeof patch.prefer === "string" && (ALL as string[]).includes(patch.prefer)) next.prefer = patch.prefer as Backend;
   if (typeof patch.fallback === "boolean") next.fallback = patch.fallback;
