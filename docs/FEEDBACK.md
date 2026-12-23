@@ -6,6 +6,12 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"bt bro it gets turned in the colab ui bt why not here"** (2026-12-23, after the round below): Colab's own page gave
+  this account an A100 that morning; every start from the studio got a 503. So "Google has none free" was too strong: it's what Colab tells the
+  studio. The studio still asks through Colab's older private API (`/tun/m/assign`); Google's VS Code extension left it in
+  September 2026 for a public one (`colaboratory.googleapis.com/v1beta/runtimes`), which is a beta for approved apps only
+  (they apply through a form), so the studio doesn't use it without the owner's say. Whether that's the reason isn't
+  proven. Now **Get a GPU and train** takes an A100 opened in Colab as it is, and the 503 message says to open one there.
 - **"can you check why the A100 gpu is not working … they have update the terms to access the gpu and its pricing in
   colab and fix it pls so we can train our model"** (2026-12-23): since about 20 December every A100, L4 and G4 start
   came back `503` after 30 s while a T4 started at once. The plan still covers the A100 (Colab gave this account one that

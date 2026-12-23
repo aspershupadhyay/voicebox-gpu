@@ -126,7 +126,7 @@ const OUTCOME: Record<number, string> = {
   2: "this account has used up its Colab allowance for now",
   5: "Google blocked this account from Colab runtimes for suspected abuse: open Colab in a browser to see why and appeal, and don't start GPUs from here until it's lifted",
 };
-const NONE_FREE = "Google has none of that GPU free right now. A100, L4 and G4 often run out together; a T4 usually starts";
+const NONE_FREE = "Colab says it has none of that GPU free for the studio right now. Its own page sometimes still gives one: pick it there (Runtime → Change runtime type), then press Use it here. A T4 usually starts";
 
 function refused(status: number, text: string): ColabError {
   let outcome: number | undefined;
