@@ -377,7 +377,7 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
     "gpu",
     {
       title: "Control the Colab GPU",
-      description: "The GPU without opening Colab (Colab is connected on the Health page). Four GPUs can take work: Colab; Kaggle (free, about 30 h a week: the app starts its notebook when work needs a GPU, 3-6 min, and it stops itself when idle); and two cloud GPUs that sleep until a job wakes them, bill by the second and are capped per month: Modal and Cerebrium. backend: which goes first (prefer colab | kaggle | modal | cerebrium), kaggle_on, kaggle_cap_h (hours a week), kaggle_idle_min, start_kaggle true, stop_kaggle true, fallback (true: the other takes the job when the first is off or unreachable), modal_cap_h, modal_heavy (training / video on Modal too), modal_url (Modal's address), test_modal true (wake Modal, or the cloud named, and answer with its GPU), stop_modal true (shut it down now), cerebrium_url, cerebrium_cap_h; with none of those, shows the current choice. Modal is set up once from Settings → GPU & engines → Set up Modal (docs/MODAL.md); every job tool then uses whichever GPU the choice picks. Actions: status (default): compute units left, hourly burn, runtimes assigned, the current session, settings. start: assign a Colab GPU and launch the worker on it; it shows online in worker_status in about 2 min. Pick by purpose: voice (voiceovers, subtitles, clean-up: settings voice_gpu, an L4 by default, far cheaper and plenty for them) or heavy (training, RLHF polish, video: settings heavy_gpu, an A100); or name gpu (A100 / L4 / H100 / T4 / G4) outright; high_ram true/false overrides the setting. status shows rates: the units an hour Colab really charged per runtime kind. stop: release a runtime (endpoint, default the current session's; with nothing else known, the only runtime assigned) and billing stops at once. restart_worker: restart the worker process on the running GPU (keeps the runtime; force: true even while a job runs). update_worker: fetch the newest worker code and restart with it (worker 3.1.0+). selfcheck: run the worker's quick self-check (results in worker_status.selfcheck). train_draft: train an EAGLE draft for Orpheus (faster single-request decoding): voices sentences (default 6000) for its data, trains it, then benchmarks Orpheus plain vs with the draft; it's switched on only if it measured faster. Takes the whole GPU (~45-60 min on an L4); returns a job id for get_job. settings: change gpu (default for start without a purpose), voice_gpu, heavy_gpu, high_ram, idle_stop_min (0 = never; stops a GPU started from the app after that many idle minutes), remind_hours (0 = never), low_units (warn below), ntfy (on / off: phone push via the ntfy app). notify_test: send a test push.",
+      description: "The GPU without opening Colab (Colab is connected on the Health page). Four GPUs can take work: Colab; Kaggle (free, about 30 h a week: the app starts its notebook when work needs a GPU, 3-6 min, and it stops itself when idle); and two cloud GPUs that sleep until a job wakes them, bill by the second and are capped per month: Modal and Cerebrium. backend: which goes first (prefer colab | kaggle | modal | cerebrium), kaggle_on, kaggle_cap_h (hours a week), kaggle_idle_min, start_kaggle true, stop_kaggle true, fallback (true: the other takes the job when the first is off or unreachable), modal_cap_h, modal_heavy (training / video on Modal too), modal_url (Modal's address), test_modal true (wake Modal, or the cloud named, and answer with its GPU), stop_modal true (shut it down now), cerebrium_url, cerebrium_cap_h; with none of those, shows the current choice. Modal is set up once from Settings → GPU & engines → Set up Modal (docs/MODAL.md); every job tool then uses whichever GPU the choice picks. Actions: status (default): compute units left, hourly burn, runtimes assigned, the current session, settings. start: assign a Colab GPU and launch the worker on it; it shows online in worker_status in about 2 min. Pick by purpose: voice (voiceovers, subtitles, clean-up: settings voice_gpu, an L4 by default, far cheaper and plenty for them) or heavy (training, RLHF polish, video: settings heavy_gpu, an A100); or name gpu (A100 / L4 / H100 / T4 / G4) outright; high_ram true/false overrides the setting. Google is often out of A100, L4 and G4 (a 503 'none free'; a T4 nearly always starts): wait true keeps asking every 10 min for 12 h, so never loop on start yourself (Google blocks accounts that hammer it). use_running true: the user opened a runtime in Colab itself, put the worker on it. status shows rates: the units an hour Colab really charged per runtime kind. stop: release a runtime (endpoint, default the current session's; with nothing else known, the only runtime assigned) and billing stops at once; with none on, it ends a wait. restart_worker: restart the worker process on the running GPU (keeps the runtime; force: true even while a job runs). update_worker: fetch the newest worker code and restart with it (worker 3.1.0+). selfcheck: run the worker's quick self-check (results in worker_status.selfcheck). train_draft: train an EAGLE draft for Orpheus (faster single-request decoding): voices sentences (default 6000) for its data, trains it, then benchmarks Orpheus plain vs with the draft; it's switched on only if it measured faster. Takes the whole GPU (~45-60 min on an L4); returns a job id for get_job. settings: change gpu (default for start without a purpose), voice_gpu, heavy_gpu, high_ram, idle_stop_min (0 = never; stops a GPU started from the app after that many idle minutes), remind_hours (0 = never), low_units (warn below), ntfy (on / off: phone push via the ntfy app). notify_test: send a test push.",
       inputSchema: z.object({
         action: z.enum(["status", "start", "stop", "restart_worker", "update_worker", "selfcheck", "train_draft", "settings", "notify_test", "backend"]).optional(),
         prefer: z.enum(["colab", "kaggle", "modal", "cerebrium"]).optional().describe("backend: the GPU new work goes to first"),
@@ -402,6 +402,8 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
         high_ram: z.boolean().optional(),
         voice_gpu: z.enum(["A100", "L4", "H100", "T4", "G4"]).optional(),
         heavy_gpu: z.enum(["A100", "L4", "H100", "T4", "G4"]).optional(),
+        wait: z.boolean().optional().describe("start: when Google has none of that GPU free, keep asking every 10 min for 12 h instead of failing"),
+        use_running: z.boolean().optional().describe("start: the user opened the runtime in Colab itself: put the studio's worker on it"),
         endpoint: z.string().max(200).optional(),
         force: z.boolean().optional(),
         idle_stop_min: z.number().min(0).max(600).optional(),
@@ -410,7 +412,7 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
         ntfy: z.enum(["on", "off"]).optional(),
       }),
     },
-    async ({ action, gpu, purpose, high_ram, voice_gpu, heavy_gpu, endpoint, force, idle_stop_min, remind_hours, low_units, ntfy, sentences, epochs, prefer, fallback, modal_cap_h, modal_heavy, modal_url, test_modal, stop_modal, cloud, cerebrium_url, cerebrium_cap_h, kaggle_on, kaggle_cap_h, kaggle_idle_min, start_kaggle, stop_kaggle }) => {
+    async ({ action, gpu, purpose, high_ram, voice_gpu, heavy_gpu, endpoint, force, idle_stop_min, remind_hours, low_units, ntfy, sentences, epochs, prefer, fallback, modal_cap_h, modal_heavy, modal_url, test_modal, stop_modal, cloud, cerebrium_url, cerebrium_cap_h, kaggle_on, kaggle_cap_h, kaggle_idle_min, start_kaggle, stop_kaggle, wait, use_running }) => {
       try {
         const colab = await import("@/lib/colab");
         if (action === "backend") {
@@ -429,11 +431,19 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
           const test = test_modal ? await (await import("@/lib/worker")).testModal(45_000, cloud ?? "modal").catch((e: Error) => ({ ok: false, error: e.message })) : undefined;
           return text({ ...gp.describe(await gp.gpuState()), ...(test ? { modal_test: test } : {}), ...(kaggleStart ? { kaggle_start: kaggleStart } : {}) });
         }
-        if (action === "start") return text({ ...(await colab.start(colab.appOrigin(), gpu, { purpose, high_ram })), next: "The worker comes online in about 2 min: check worker_status." });
+        if (action === "start") {
+          const r = await colab.start(colab.appOrigin(), gpu, { purpose, high_ram, wait, use_running });
+          return text({ ...r, next: "waiting" in r ? `Google has none free: the studio asks again every 10 min for ${colab.WAIT_H} h by itself and starts the worker when one comes. Don't call start again; gpu status shows waiting, stop ends it.`
+            : "The worker comes online in about 2 min: check worker_status." });
+        }
         if (action === "stop") {
-          let ep = endpoint ?? (await colab.getSession())?.endpoint;
+          const cur = await colab.getSession();
+          let ep = endpoint ?? (cur && !cur.stopped ? cur.endpoint : undefined); // an old session's runtime is gone: look at what's really on
           if (!ep) {
             const all = await colab.runtimes();
+            // nothing on: stop calls off the wait for one (a running GPU's stop leaves someone's wait alone)
+            const waited = all.length ? null : await colab.stopWaiting("stopped by an agent", true);
+            if (waited) return text({ stopped_waiting: waited.gpu });
             if (all.length !== 1) throw new Error(all.length ? `${all.length} runtimes are assigned: pass endpoint (${all.map((r) => `${r.accelerator} ${r.endpoint}`).join(", ")})` : "no runtime is assigned");
             ep = all[0].endpoint;
           }
@@ -543,14 +553,19 @@ export function registerTools(server: ToolServer, who: Actor = { name: "Claude (
     "train_voice",
     {
       title: "Train a voice model",
-      description: "Train a voice on everything collected in a dataset (voice_dataset), on the GPU worker; other jobs wait. engine orpheus (default): an Orpheus 3B LoRA, about 1-2 h, voice = the name on engine myvoice. engine qwen: a full Qwen3-TTS 1.7B fine-tune (needs an A100/L4/A10 runtime), voice ft_<name> on engine qwen. Any amount trains; 15+ minutes kept sounds right, 30 good, 60 best. A first model goes live as soon as it's stored; a retrain is first compared with the model in use on held-out sentences and replaces it only if it scores at least as well (voice_coach shows the result). Follow it with get_job.",
+      description: "Train a voice on everything collected in a dataset (voice_dataset), on the GPU worker; other jobs wait. engine orpheus (default): an Orpheus 3B LoRA, about 1-2 h, voice = the name on engine myvoice. engine qwen: a full Qwen3-TTS 1.7B fine-tune (needs an A100/L4/A10 runtime), voice ft_<name> on engine qwen. Orpheus trains on any GPU, a T4 too (slower). No GPU on: when_gpu A100 starts one, or waits for one, and trains by itself. Any amount trains; 15+ minutes kept sounds right, 30 good, 60 best. A first model goes live as soon as it's stored; a retrain is first compared with the model in use on held-out sentences and replaces it only if it scores at least as well (voice_coach shows the result). Follow it with get_job.",
       inputSchema: z.object({
         name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/).describe("the dataset to train on (whose voice)"),
         engine: z.enum(["orpheus", "qwen"]).optional().describe("which model learns the voice (default orpheus)"),
+        when_gpu: z.enum(["A100", "L4", "H100", "T4", "G4"]).optional().describe("no GPU on: start this Colab GPU and train on it; if Google has none free, keep asking for 12 h and train when it comes"),
       }),
     },
-    async ({ name, engine }) => {
+    async ({ name, engine, when_gpu }) => {
       try {
+        if (when_gpu && !(await (await import("@/lib/gpus")).gpuState()).colab.online) {
+          const r = await (await import("@/lib/datasets")).trainOnNextGpu((await import("@/lib/colab")).appOrigin(), name, engine ?? "orpheus", when_gpu);
+          return text({ ...r, next: "Training starts by itself about 2 min after the GPU is on. worker_status shows the wait and then the job; gpu action stop calls both off." });
+        }
         const { listDataset, trainJobBody, TRAIN_MIN_MINUTES } = await import("@/lib/datasets");
         const d = await listDataset(name);
         if (!d.clips) throw new Error(`${name} has no clips yet: add recordings with voice_dataset first`);

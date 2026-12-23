@@ -6,6 +6,20 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"can you check why the A100 gpu is not working … they have update the terms to access the gpu and its pricing in
+  colab and fix it pls so we can train our model"** (2026-12-23): since about 20 December every A100, L4 and G4 start
+  came back `503` after 30 s while a T4 started at once. The plan still covers the A100 (Colab gave this account one that
+  morning, opened outside the studio) and there are 474 units, so it looks like Google is short of them; other paying accounts report the same
+  (googlecolab/colabtools #6487, #6508). The price did change: Colab charged this account 9.59 units an hour for an
+  A100, up from the 6.73 measured before (#6194 has others seeing it from 29 October; Google announced nothing we could
+  find). What changed here (`lib/colab.ts`, `scripts/check-colab.mts`):
+  - A start says what Colab really answered: none free, the plan doesn't cover it, the allowance is used up, or the
+    account is blocked. A GPU whose answer got lost on the way (a timeout, a 5xx) is looked up and used, not left billing.
+  - **Keep trying**: the studio asks again every 10 min for 12 h and starts the GPU when Google has one. Never faster:
+    Google blocks accounts that hammer it. One that comes by itself stops after 20 idle minutes.
+  - **Get a GPU and train** (the voice's training card, `train_voice` `when_gpu`): the training starts by itself when the GPU comes.
+  - **Use it**: a runtime opened in Colab itself gets the studio's worker (`gpu start use_running`).
+  - Prices are read from Colab every time the GPU card or status is opened, so a change shows the first time that GPU runs.
 - **"bro save it in the r2"** (2026-12-22, with Backblaze at its storage cap and every upload refused): `save_file` takes
   `storage: "r2"`. The file's key starts with `workspace/media/r2-` (`R2_MEDIA`, `lib/store.ts`), so uploads, previews,
   posting, copies and deletes all go to R2, and `move_to_b2` leaves it there. Backblaze stays the default. Deleting files
