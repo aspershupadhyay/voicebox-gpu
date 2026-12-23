@@ -4,7 +4,8 @@ started again (on this runtime or a new one) picks up from the last one instead 
 job.json "resume": {"get": presigned GET, "put": presigned PUT, "state": presigned PUT} (the dashboard signs them, one
 object per voice and engine). The checkpoint is a zip with resume.json inside: {"key", "epoch", ...}. "key" is a
 fingerprint of the dataset and the settings, so a checkpoint is only used for the very same training run.
-"state" gets {"state": "done" | "failed"} when the run ends, so the dashboard stops restarting it.
+"state" gets {"state": "done" | "failed"} when the run ends, so the dashboard stops restarting it. "scores_get" and
+"scores_put" keep what the listening test has judged so far.
 """
 import hashlib, json, os, shutil, threading, time, urllib.request, zipfile
 
@@ -19,6 +20,7 @@ class Resume:
     def __init__(self, cfg, *extra):
         r = cfg.get("resume") or {}
         self.get, self.put, self.state = r.get("get"), r.get("put"), r.get("state")
+        self.scores_get, self.scores_put = r.get("scores_get"), r.get("scores_put")
         self.key = fingerprint(cfg, *extra)
         self.thread = None
         self.tmp = os.path.join(cfg["work"], "resume-up.zip")
@@ -77,6 +79,29 @@ class Resume:
                     time.sleep(5 * (attempt + 1))
         self.thread = threading.Thread(target=up, daemon=True)
         self.thread.start()
+
+    def scores(self):
+        """The epochs already judged by an earlier, cut-off run of this very training: {epoch: its scores}."""
+        if not self.scores_get:
+            return {}
+        try:
+            with urllib.request.urlopen(self.scores_get, timeout=60) as r:
+                d = json.loads(r.read())
+            return {int(x["epoch"]): x for x in d["scores"]} if d.get("key") == self.key else {}
+        except Exception:  # noqa: BLE001  none saved yet (404) or unreadable: judge them all
+            return {}
+
+    def save_scores(self, scores):
+        """Keep the judged epochs' scores: judging takes minutes an epoch, and a GPU taken away after the last one lost
+        them all (twice, on Modal). Never fatal."""
+        if not self.scores_put:
+            return
+        body = json.dumps({"key": self.key, "scores": scores, "t": time.time()}).encode()
+        try:
+            req = urllib.request.Request(self.scores_put, data=body, method="PUT", headers={"Content-Type": "application/json", "Content-Length": str(len(body))})
+            urllib.request.urlopen(req, timeout=60).close()
+        except Exception as e:  # noqa: BLE001
+            print(f"[resume] could not save the listening scores: {e}", flush=True)
 
     def wait(self):
         if self.thread:

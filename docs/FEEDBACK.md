@@ -15,6 +15,9 @@ for. Read this before touching the dashboard. Newest first. When something here 
   Then **"do not use the cerebrium use modal if that works faster"**: Cerebrium spent 17 min installing Qwen without
   finishing (first time there, slow disk); Modal had it installed. Its Stop was also undone by a setting saved seconds
   later from an older cached copy, so it went on billing: `setPrefs` now always reads the saved settings first.
+  Modal takes an A10 back without notice: Sparsh's Orpheus run lost its machine twice while judging its epochs, the
+  second time seconds from the end. The training itself was checkpointed; the judging wasn't, so 15 minutes of it were
+  redone each time. Each epoch's scores are now saved as they land (`worker/resume.py`) and a restarted run skips them.
   The first Qwen fine-tune ever finished here (sparsh, 11.64 min, 4 epochs, loss 6.43) was unusable: voice match 0.71,
   no better than a stranger, and it never stopped talking. It was saved and went live as `ft_sparsh`, since a first
   model isn't compared with anything. The trainer now refuses to save a voice that can't end a sentence. The Qwen
