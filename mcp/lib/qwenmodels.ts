@@ -35,6 +35,7 @@ export async function archiveQwenModel(job: TrainJob): Promise<QwenModel | null>
     if (f) throw new Error(`could not store the Qwen voice: ${f}`);
   }
   await putJson(meta, m);
+  await (await import("./datasets")).clearResume(m.name, "qwen");
   // a retrain only replaces the voice in use once it has been compared with it (coach.ts); a first one goes live now
   const prev = await getJson<QwenModel>(`${LIVE}${m.name}.json`).catch(() => null);
   if (prev && prev.job !== m.job) {

@@ -6,6 +6,16 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"the audio i gave you it pretty clean and the amazing … so no bs cuts and all cus its making it shit … i need good
+  quality of training"** (2026-12-23): the owner was right. The dataset step measured echo on each clip, and on one clean
+  11-minute take the same voice in the same room read from 0.34 to 1.12 s, so 30 clips (4.6 of 11 minutes) went as
+  "room echo"; losing neighbours also breaks the flow pairs. Noise, echo and bandwidth are now judged on the whole recording
+  (`as_recorded`, `worker/dataset.py`): the same take keeps all 68 clips. Don't tell the owner to fix their room on a
+  filter's word: check the audio first. **"first give me the best scripts for it … for the catchtheerror and byeliteminds"**:
+  four more in `docs/voice-scripts/` (`cte-1-when-code-breaks`, `cte-2-what-happens-when`, `em-1-lines-on-a-map`,
+  `em-2-the-price-of-everything`), about 10 minutes and under 9,800 characters each, in each brand's own voice, true
+  stories only, none of them used in a post or an earlier script. `ai-terms-10min.txt` wasn't recorded for Sparsh yet.
+  KGB, UTC, IP, ID, LM, USSR, MI6 and a few more are spelled out by the lexicon now.
 - **"i want you to train it on cerebras or other … they also offer powerful gpus right so then go ahead"** (2026-12-23,
   meaning Cerebrium): when Colab has no A100, a Qwen fine-tune can run on Cerebrium's L40S (or Modal's A10), with
   "Training and video on the cloud GPUs too" on. `train_voice` refused it ("No GPU is on") whenever the cloud GPU was

@@ -3857,13 +3857,7 @@ def _dataset_clips(clean, words, src, wavs):
     a, sr = sf.read(clean, dtype="float32", always_2d=False)
     g = gcd(24000, sr)
     kept, dropped = [], {}
-    # the room's noise floor, measured once on the whole recording (its pauses): a short clip of continuous talking
-    # has no silence of its own, so its own estimate mistakes quiet syllables for noise and reads 15 dB on a clean take
-    rec = quality.analyze(clean)
-    floor = rec.get("noise_db")
-    # same for the room's echo: one room per recording, and a few seconds hold too few word endings to measure it
-    # (a dry take's clips spread 0.34-0.51 s and the tail crossed the limit), so a clip can't read much roomier than the recording
-    room = rec.get("reverb_s")
+    rec = quality.analyze(clean)  # noise, echo and bandwidth belong to the recording, not to a clip (dataset.as_recorded)
     for i, (s0, e0, text) in enumerate(dataset.segment(words, len(a) / sr)):
         clip = a[int(s0 * sr): int(e0 * sr)]
         if not len(clip):
@@ -3872,11 +3866,7 @@ def _dataset_clips(clean, words, src, wavs):
         fname = f"{src['id']}_{i:04d}.wav"
         path = os.path.join(wavs, fname)
         sf.write(path, clip, 24000, subtype="FLOAT")
-        m = quality.analyze(path)
-        if floor is not None and m.get("level_db") is not None:
-            m["snr_db"] = max(m.get("snr_db") or -99.0, m["level_db"] - floor)
-        if room is not None and m.get("reverb_s") is not None:
-            m["reverb_s"] = min(m["reverb_s"], room + 0.08)
+        m = dataset.as_recorded(quality.analyze(path), rec)
         why = dataset.keep(text, len(clip) / 24000, m)
         if why:
             dropped[why] = dropped.get(why, 0) + 1

@@ -94,6 +94,12 @@ export async function trainOnNextGpu(origin: string, name: string, engine: "orph
   }
 }
 
+/** A finished run's model is stored: its checkpoint, scores and records go (3-6 GB). A Colab heartbeat clears them too,
+ *  but a voice trained on a cloud GPU may not see one for weeks. */
+export async function clearResume(name: string, engine: "orpheus" | "qwen") {
+  await delObjs(["zip", "scores.json", "pending.json", "state.json"].map((x) => `${RESUME}${name}/${engine}.${x}`)).catch((e) => console.error("resume clean-up", e));
+}
+
 /** Waiting for a GPU was called off: the runs queued for it are too. */
 export async function dropQueuedTraining() {
   for (const key of (await listObjs(RESUME)).map((o) => o.key).filter((k) => k.endsWith(".pending.json")))
