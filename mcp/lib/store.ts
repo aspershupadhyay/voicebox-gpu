@@ -56,12 +56,15 @@ const url = (key: string) => `${ENDPOINT}/${enc(key)}`;
 // first version (2026-11-10) put workspace/publish/ and cache/thumbs/ there, hit the free cap in hours and every read
 // came back 403 (accounts vanished, downloads failed).
 export const B2_PREFIXES = ["workspace/media/", "workspace/posters/", "workspace/downloads/", "workspace/publish/story/", "uploads/", "library/"];
+/** Files saved to R2 on purpose (save_file storage: "r2", for when Backblaze is at its cap): the key says so, so every
+ *  read, link, copy and delete goes to R2, and move_to_b2 leaves them there. */
+export const R2_MEDIA = "workspace/media/r2-";
 /** The key belongs on B2 (whether or not B2 is switched on yet). */
-export const b2Key = (key: string) => !key.endsWith(".json") && B2_PREFIXES.some((p) => key.startsWith(p));
+export const b2Key = (key: string) => !key.endsWith(".json") && !key.startsWith(R2_MEDIA) && B2_PREFIXES.some((p) => key.startsWith(p));
 /** Where that first version put things that belong on R2: read from B2 when R2 hasn't got them yet (copied over on
  *  the read), until the storage tool's move_to_r2 has brought them all back. */
 export const LEGACY_B2 = ["workspace/publish/", "cache/thumbs/", "workspace/media/", "workspace/posters/", "workspace/downloads/", "uploads/", "library/"];
-export const legacyKey = (key: string) => b2Ready() && !b2Key(key) && LEGACY_B2.some((p) => key.startsWith(p));
+export const legacyKey = (key: string) => b2Ready() && !b2Key(key) && !key.startsWith(R2_MEDIA) && LEGACY_B2.some((p) => key.startsWith(p));
 const legacyGone = new Set<string>(); // prefixes this instance found empty on B2: not listed there again
 /** B2's key and bucket are set (what moving files needs). */
 export const b2Ready = () => !!(process.env.B2_KEY_ID && process.env.B2_APP_KEY && process.env.B2_BUCKET && process.env.B2_ENDPOINT);
