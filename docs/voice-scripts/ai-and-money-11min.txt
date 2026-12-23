@@ -1,0 +1,115 @@
+Your AI can write code, read a contract and plan a trip, but ask it one weird question and it just makes things up.
+Today I'll show you why AI does that, what GPT has to do with it, and the one habit that fixes most of it.
+I asked AI the same question three times. I got three different answers, and the AI sounded sure every single time.
+Is AI lying to you? No. An AI has no idea what a lie is. It only knows which word usually comes next.
+So if you remember one thing about AI, remember this: AI is a brilliant guesser with a huge memory.
+
+People say GPT and ChatGPT like they're the same thing, so let's clear that up in ten seconds.
+GPT is the engine, ChatGPT is the car, and OpenAI is the company that builds both.
+Every new GPT gets a number: GPT-3, GPT-4, GPT-5, GPT-6, and then the point releases, like GPT-5.2 and GPT-6.3.
+Does a bigger number mean a better GPT? Usually, but a newer GPT can still lose to an older GPT on your exact task.
+If you move from GPT-5 to GPT-6, test your old prompts first, because some of them will break.
+A custom GPT is just a GPT with your instructions and your files inside it, and yes, people really do say "my GPT."
+Is GPT-6 smarter than GPT-5? Is Claude smarter than GPT? Smarter at what, exactly?
+So is it GPT or Claude? GPT or Gemini? Honestly, open both, paste the same prompt, and keep the better answer.
+
+There's AI in your phone, AI in your car, AI in your bank, and some of that AI is just a spreadsheet wearing sunglasses.
+AI-generated images, AI-powered search, AI-first startups: put AI in front of any word and the price doubles.
+When AI works, nobody calls it AI. They call it maps, or autocorrect, or a really good spam filter.
+Ask GPT to explain GPT, and GPT will do it politely, in five bullet points.
+That AI's answer was better than this AI's answer, but neither AI could tell me why.
+If AI can write the email, read the email and answer the email, then what exactly are we doing all day?
+
+Now let's build something, because AI only clicks when you use it.
+Open your terminal, start Claude Code or Codex, and point it at a GitHub repo.
+The AI agent reads the README, finds the bug, writes a patch, runs the tests and opens a pull request.
+It reaches your database through an MCP server, calls an API, gets JSON back, and shows it all in a simple UI.
+If the LLM needs your private files, you add RAG. If it needs a faster GPU, you rent one by the hour.
+Your API key is a password, so keep it out of your HTML, your JavaScript and your screenshots.
+The CLI is quicker than the GUI, the SSD is quicker than the network, and the CPU is usually just waiting.
+You push to Git, the CI turns green, you deploy to AWS, and then? Error 500. Classic.
+So what's the catch? An AI agent will happily do the wrong thing very, very fast.
+Run it in a sandbox, turn approvals on, and read what the AI wants to do before you click yes.
+Would you let an AI agent use your laptop overnight? Yes or no?
+
+Okay, let's leave the code and follow the money.
+A tanker gets hit near the Strait of Hormuz, and the price of oil falls. Wait, falls? Why?
+Because traders don't price the news. They price what they think happens next.
+At its narrowest, the strait is only about twenty-one miles wide, with Iran on one side and Oman on the other.
+If Hormuz closes, Brent crude jumps, LNG from Qatar gets stuck, and your grocery bill feels it weeks later.
+So Saudi Arabia, the UAE, Iraq and Kuwait all watch the same thin strip of water, and so does the US Navy.
+OPEC+ can cut supply, Washington can release reserves, and Beijing can simply wait.
+
+Here's how one quiet meeting in Washington changes your rent.
+The Fed raises interest rates, loans get expensive, companies slow their hiring, and inflation starts to cool.
+GDP tells you how much a country makes. CPI tells you how fast prices rise. Neither one tells you how people feel.
+When GDP shrinks while prices climb, economists call it stagflation, and nobody enjoys it.
+The ECB looks after the euro, the Bank of England looks after the pound, and the RBI looks after the rupee.
+The IMF lends to countries in trouble, the World Bank funds the big projects, and the WTO referees the trade fights.
+An ETF can hold the whole S&P 500, an IPO sells a company to the public, and the SEC checks the paperwork.
+Zimbabwe once printed a hundred trillion dollar note. A hundred trillion! And it could barely buy the groceries.
+
+So if a country can print its own money, why can't it just print enough to make everybody rich?
+Because money is only a promise, and the more promises you make, the less each one is worth.
+Water keeps you alive and costs almost nothing. A diamond just sits there and costs a fortune.
+Why? Because price follows scarcity, and scarcity can be managed. Control the supply, and you control the story.
+Ask the CIA, the FBI or any good banker, and they'll tell you the same thing: information beats gold.
+
+And this is where AI and geopolitics turn into the same story.
+Most of the world's advanced AI chips are made by one company, TSMC, on one island, Taiwan.
+TSMC depends on ASML, a Dutch firm whose EUV machines cost more than a hundred and fifty million dollars each.
+So the AI race runs through Taiwan, the Netherlands, California and Shenzhen, and every government knows it.
+The US limits which Nvidia GPUs China can buy, and China limits the gallium and germanium everyone else needs.
+The EU wrote the AI Act, the UK set up an AI institute, and the UN is still arguing about the wording.
+AI needs chips, chips need power, and power needs politics. That's why AI is never just about AI.
+
+Let me tell you about a game that explains nearly every rivalry on Earth.
+Two prisoners sit in separate rooms, and each one can stay silent or betray the other.
+If both stay quiet, both win a little. If both betray, both lose a lot. So why does almost everyone betray?
+John von Neumann helped invent game theory, and at RAND, researchers tested this exact game on two real people.
+They played a hundred rounds, and mostly, they chose to trust each other. Beautiful, isn't it?
+Because real rivals meet again tomorrow. NATO knows it. Moscow knows it. Your noisy neighbour knows it too.
+
+Let's do numbers, at the speed you'd actually say them.
+A million seconds is about eleven and a half days. A billion seconds is almost thirty-two years.
+Oil closed at $89.70 a barrel, down 3.5% in a week, while the index added 0.8%.
+The startup raised $4.8 billion at a $62 billion valuation, with 140 employees and zero profit.
+In 1944 they redesigned the world's money, in 1971 the dollar left gold, and in 2008 it nearly all fell apart.
+The model scored 67% on Monday, 78% on Thursday, and it cost $1.25 per million tokens.
+That's 24 hours a day, 365 days a year, on 16 gigabytes of memory.
+
+Now some names, nice and smooth, without slowing down.
+Sam Altman, Dario Amodei, Demis Hassabis, Jensen Huang, Satya Nadella, Sundar Pichai and Lisa Su.
+Anthropic, DeepSeek, Mistral, Hugging Face, Perplexity, Kubernetes, PostgreSQL, TypeScript and Wikipedia.
+Ukraine, Venezuela, Switzerland, Azerbaijan, Kazakhstan, Ethiopia, Singapore, Vietnam and Greenland.
+Machiavelli, Sun Tzu, Rockefeller, Rothschild, Keynes, Nietzsche and Marcus Aurelius.
+Algorithm, architecture, asymmetric, authoritarian, cryptocurrency, entrepreneur, hierarchy, infrastructure, sovereignty.
+Quantization, hallucination, authentication, vulnerability, and my personal favourite, idempotency.
+
+Hold on. Did the AI just fix its own bug? No way. Show me that again!
+Ugh, I trusted ChatGPT with one date, one single date, and GPT got it wrong.
+Honestly? I'm impressed. Slightly worried, but impressed.
+Who told the AI it could email my boss? Was it you? It was you, wasn't it?
+Shh, listen. Hear that hum? That's ten thousand GPUs, thinking about your cat video.
+
+Whether you run a small shop in Jaipur or a hedge fund in New York, the same thing is true: AI won't replace your judgment, but it will punish you for never having any.
+When you give an AI agent a vague goal, it fills every gap with a guess, and by the time you notice, those guesses have turned into files, emails and invoices with your name on them.
+Empires rarely fall in one afternoon; they borrow too much, trust the wrong people, ignore the warning signs for years, and then lose everything in what looks like a single week.
+
+Quick mouth workout, then we're done.
+The judge measured the beige garage, usually with pleasure and occasional confusion.
+Three thin thieves thought those other brothers were rather clumsy with the leather.
+Young George chose a huge orange yacht, joined the voyage, and enjoyed the noisy oysters.
+We value very warm wool, wise old wolves, and every visible wave.
+Strong strings, sixth months, asked desks, crisp scripts, sprawling squares.
+Hey, check the web logs, sketch a fresh chart, and beg the loudest singer in the crowd for one short, helpful slogan.
+January champagne, June jewels, a shadow on the ocean, a flash crash, and a food blog full of bad advice about shoes.
+Pull the full book, look at the cool blue moon, and put your good foot forward.
+Our hour of power, a fair pair of pears, near a clear pier, for sure.
+AI, I said. I said AI. Eight AIs ate a GPT, and a GPT ate an AI.
+
+So check the source, question the headline, and never let AI, GPT or a man in a nice suit do your thinking for you.
+If you love knowing how the tech really works, follow Catch the Error. It's free, at catchtheerror.com.
+And if you'd rather know who holds the power and who pays for it, follow by Elite Minds, all one word.
+Catch the Error for the tech. Elite Minds for the power. AI for the first draft, and you for the final word.
+Would you trust AI with your money? Yes or no? Tell me below, and I'll see you in the next one.
