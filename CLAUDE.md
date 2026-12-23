@@ -63,7 +63,8 @@ saved with `save_file` `storage: "r2"` stays on R2, `R2_MEDIA`). Never
 put state that's read often on B2 (no `.json`, no publish state, no thumbnail cache): every B2 read is a capped, paid
 transaction, and that once took the whole app down (FEEDBACK.md, 2026-11-10), posts, comments, activity, file rows and accounts in Postgres on Neon (`lib/db.ts`,
 `lib/data.ts`, `lib/users.ts`), backups in Neon storage, deploys from GitHub. The GPU is Colab, Kaggle, Modal or Cerebrium (`docs/MODAL.md`: same worker, `lib/gpus.ts` picks one and
-falls back down the list, free ones first; every call goes through `lib/worker.ts`). Kaggle (`lib/kaggle.ts`) is started by the app
+falls back down the list, free ones first; every call goes through `lib/worker.ts`). Google is often out of A100, L4
+and G4 (`503`; a T4 starts): never loop on start, use `wait` (`lib/colab.ts` `retryWaiting`: every 10 min, 12 h). Kaggle (`lib/kaggle.ts`) is started by the app
 through Kaggle's API when work needs a GPU and stops itself when idle (`KAGGLE_USERNAME`, `KAGGLE_API_TOKEN` on the Worker). Appwrite and Vercel are not used by any
 code. The trained voices in R2 (`models/`, `datasets/`) are never touched.
 
@@ -124,6 +125,7 @@ on L4 and A100, measured before and after on a real GPU, same review scores). Ti
 - `cd mcp && npx -y tsx scripts/check-register.mts` for any tool change: every tool registered and its schema
   converted as clients get it (a throw there is a dead MCP in production; #131 shipped one)
 - `python3 -m py_compile worker/*.py` for worker changes
+- `cd mcp && npx -y tsx scripts/check-colab.mts` for `lib/colab.ts` or training-queue changes (a fake Colab, 45 s)
 
 ## Secrets
 

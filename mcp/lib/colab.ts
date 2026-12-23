@@ -17,8 +17,12 @@ const TOKEN = "colab/token.enc";
 const PENDING = "colab/pending.json";
 const SESSION = "colab/session.json";
 const CONFIG = "colab/config.json";
+const WAIT = "colab/wait.json";
 export const GPUS = ["A100", "L4", "H100", "T4", "G4"] as const;
 export type Gpu = (typeof GPUS)[number];
+
+/** "an A100", "a T4". */
+export const an = (gpu: string) => `${/^[ALH]/.test(gpu) ? "an" : "a"} ${gpu}`;
 
 export type Purpose = "voice" | "heavy";
 // voice_gpu / heavy_gpu: what Start picks for voiceovers vs training and video; rates: the units an hour Colab really
@@ -30,6 +34,10 @@ export type ColabConfig = { gpu: Gpu; idle_stop_min: number; ntfy_topic: string 
 export const rateKey = (gpu: string, highRam: boolean) => `${gpu}${highRam ? " high RAM" : ""}`;
 export type ColabSession = { endpoint: string; gpu: string; started: number; by: "app" | "notebook"; worker_started?: number; notified_hours?: number;
   high_ram?: boolean; purpose?: Purpose | null; for_downloads?: boolean;
+  /** it came from "keep trying", maybe with nobody there: it stops after WAITED_IDLE_MIN idle, whatever the setting */
+  waited?: boolean;
+  /** started in Colab itself; the app put its worker on it */
+  adopted?: boolean;
   last_active?: number; stopped?: number; stop_reason?: string; low_warned?: boolean; usage?: Usage | null };
 export type Usage = { balance: number; rate: number; assignments: number; at: number };
 
@@ -109,20 +117,39 @@ async function accessToken() {
 
 // ── the Colab backend ──────────────────────────────────────────────────────────────────────────────────────────
 
-async function tun<T>(path: string, init: { method?: string; headers?: Record<string, string> } = {}): Promise<T> {
+/** Why Colab said no. busy: Google has no such machine free (worth asking again later); anything else won't change by
+ *  asking again. outcome: Colab's own code in the answer. */
+export type ColabError = Error & { status?: number; outcome?: number; busy?: boolean };
+/** Colab's outcome codes (Google's VS Code extension names them). 4 is success, 3 is retired. */
+const OUTCOME: Record<number, string> = {
+  1: "this account's plan or units don't cover that GPU",
+  2: "this account has used up its Colab allowance for now",
+  5: "Google blocked this account from Colab runtimes for suspected abuse: open Colab in a browser to see why and appeal, and don't start GPUs from here until it's lifted",
+};
+const NONE_FREE = "Google has none of that GPU free right now. A100, L4 and G4 often run out together; a T4 usually starts";
+
+function refused(status: number, text: string): ColabError {
+  let outcome: number | undefined;
+  try { outcome = (JSON.parse(text) as { outcome?: number }).outcome; } catch { /* not every answer is JSON */ }
+  const known = outcome != null ? OUTCOME[outcome] : undefined;
+  const busy = !known && status === 503;
+  const hint = known ?? (status === 412 ? "too many runtimes are assigned already (stop one first)"
+    : busy ? NONE_FREE
+    : status === 403 ? "this Google account can't use that GPU (check your Colab plan)"
+    : /^\s*</.test(text) ? (status === 400 ? "Colab doesn't offer that GPU and memory combination on this account" : `Colab answered with an error page (${text.match(/<title>([^<]*)/i)?.[1]?.trim() ?? "no details"})`)
+    : text.slice(0, 200) || "no details");
+  return Object.assign(new Error(`Colab ${status}: ${hint}`), { status, outcome, busy });
+}
+
+async function tun<T>(path: string, init: { method?: string; headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<T> {
   const u = new URL(`${COLAB}/tun/m${path}`);
   u.searchParams.set("authuser", "0");
-  const r = await fetch(u, { method: init.method ?? "GET", cache: "no-store", signal: AbortSignal.timeout(45_000),
+  const post = init.method === "POST";
+  // a POST carries "{}" like Google's CLI: some of Google's front ends refuse one with no body (411)
+  const r = await fetch(u, { method: init.method ?? "GET", cache: "no-store", signal: AbortSignal.timeout(init.timeoutMs ?? 45_000), ...(post ? { body: "{}" } : {}),
     headers: { Accept: "application/json", "X-Colab-Client-Agent": "colab-cli", Authorization: `Bearer ${await accessToken()}`, ...(init.headers ?? {}) } });
   const text = (await r.text()).replace(/^\)\]\}'\n/, "");
-  if (!r.ok) {
-    const hint = r.status === 412 ? "too many runtimes are assigned already (stop one first)"
-      : r.status === 503 ? "no GPU of that type is free right now: try another (L4 is usually available)"
-      : r.status === 403 ? "this Google account can't use that GPU (check your Colab plan)"
-      : /^\s*</.test(text) ? (r.status === 400 ? "Colab doesn't offer that GPU and memory combination on this account" : `Colab answered with an error page (${text.match(/<title>([^<]*)/i)?.[1]?.trim() ?? "no details"})`)
-      : text.slice(0, 200);
-    throw Object.assign(new Error(`Colab ${r.status}: ${hint}`), { status: r.status });
-  }
+  if (!r.ok) throw refused(r.status, text);
   return (text ? JSON.parse(text) : {}) as T;
 }
 
@@ -134,9 +161,9 @@ export async function usage(): Promise<Usage> {
   return { balance: Math.round(c.currentBalance * 100) / 100, rate: Math.round(c.consumptionRateHourly * 100) / 100, assignments: c.assignmentsCount, at: Date.now() };
 }
 
+const listed = async () => (await tun<{ assignments?: Listed[] }>("/assignments")).assignments ?? [];
 export async function runtimes() {
-  const r = await tun<{ assignments?: Listed[] }>("/assignments");
-  return (r.assignments ?? []).map((a) => ({ endpoint: a.endpoint, accelerator: a.accelerator, high_ram: a.machineShape === 1 }));
+  return (await listed()).map((a) => ({ endpoint: a.endpoint, accelerator: a.accelerator, high_ram: a.machineShape === 1 }));
 }
 
 export async function stopRuntime(endpoint: string, reason = "stopped from the app") {
@@ -153,16 +180,34 @@ export async function stopRuntime(endpoint: string, reason = "stopped from the a
   return { stopped: endpoint };
 }
 
-/** Ask Colab for a GPU runtime (same request as `colab new --gpu X`). */
-async function assignOnce(gpu: Gpu, highRam: boolean) {
-  const nbh = randomUUID().replace(/-/g, "_").padEnd(44, ".");
-  const q = `?nbh=${encodeURIComponent(nbh)}&variant=GPU&accelerator=${gpu}${highRam ? "&shape=hm" : ""}`;
-  const first = await tun<{ token?: string; endpoint?: string; runtimeProxyInfo?: Proxy }>(`/assign${q}`);
-  if (first.endpoint && first.runtimeProxyInfo) return first as { endpoint: string; runtimeProxyInfo: Proxy };
+type Assigned = { endpoint: string; runtimeProxyInfo: Proxy };
+type Answer = Partial<Assigned> & { token?: string; outcome?: number };
+const isUp = (a: Answer | null): a is Assigned => !!a?.endpoint && !!a.runtimeProxyInfo;
+
+/** One assign request (what `colab new` sends): GET for a token (or the runtime this id already has), then POST. A big
+ *  GPU can take over a minute to arrive, and an answer that's lost on the way (a timeout, a 5xx) can still have
+ *  assigned one: the same id is looked up again before giving up, or that runtime would bill with nobody knowing. */
+async function assignWith(params: string): Promise<Assigned> {
+  const q = `?nbh=${encodeURIComponent(randomUUID().replace(/-/g, "_").padEnd(44, "."))}&${params}`;
+  const first = await tun<Answer>(`/assign${q}`);
+  if (isUp(first)) return first;
   if (!first.token) throw new Error("Colab didn't hand out an assignment token");
-  const got = await tun<{ endpoint: string; runtimeProxyInfo: Proxy; accelerator: string }>(`/assign${q}`, { method: "POST", headers: { "X-Goog-Colab-Token": first.token } });
-  return got;
+  let err: ColabError;
+  try {
+    const got = await tun<Answer>(`/assign${q}`, { method: "POST", headers: { "X-Goog-Colab-Token": first.token }, timeoutMs: 100_000 });
+    if (isUp(got)) return got;
+    err = refused(200, JSON.stringify(got)); // Colab also says no inside a 200, with an outcome
+  } catch (e) {
+    err = (e as Error).name === "TimeoutError" ? Object.assign(new Error("Colab took too long to answer (over 100 s): it's short of that GPU"), { busy: true }) : e as ColabError;
+    if (err.outcome === 5 || (err.status && err.status < 500)) throw err; // a clear no: nothing was assigned
+  }
+  await new Promise((res) => setTimeout(res, 1500));
+  const late = await tun<Answer>(`/assign${q}`).catch(() => null);
+  if (isUp(late)) return late;
+  throw err;
 }
+
+const assignOnce = (gpu: Gpu, highRam: boolean) => assignWith(`variant=GPU&accelerator=${gpu}${highRam ? "&shape=hm" : ""}`);
 
 /** A CPU-only runtime (Colab's "None" accelerator), for downloads: yt-dlp needs no GPU and it costs a fraction of
  *  the units. Colab's API has taken it as variant=DEFAULT with no accelerator; accelerator=NONE is tried too. */
@@ -170,16 +215,11 @@ async function assignCpu() {
   let last: Error | null = null;
   for (const extra of ["", "&accelerator=NONE"]) {
     try {
-      const nbh = randomUUID().replace(/-/g, "_").padEnd(44, ".");
-      const q = `?nbh=${encodeURIComponent(nbh)}&variant=DEFAULT${extra}`;
-      const first = await tun<{ token?: string; endpoint?: string; runtimeProxyInfo?: Proxy }>(`/assign${q}`);
-      if (first.endpoint && first.runtimeProxyInfo) return first as { endpoint: string; runtimeProxyInfo: Proxy };
-      if (!first.token) throw new Error("Colab didn't hand out an assignment token");
-      return await tun<{ endpoint: string; runtimeProxyInfo: Proxy }>(`/assign${q}`, { method: "POST", headers: { "X-Goog-Colab-Token": first.token } });
+      return await assignWith(`variant=DEFAULT${extra}`);
     } catch (e) {
       last = e as Error;
-      const status = (e as { status?: number }).status;
-      if (status === 412 || status === 401) throw e; // too many runtimes / signed out
+      const { status, outcome } = e as ColabError;
+      if (status === 412 || status === 401 || outcome === 5) throw e; // too many runtimes / signed out / blocked
     }
   }
   throw last ?? new Error("Colab couldn't give a CPU runtime");
@@ -190,7 +230,7 @@ async function assignCpu() {
  *  has which shapes is assumed; Colab's answer decides. */
 async function assign(choices: Gpu[], highRam: boolean, deadline: number) {
   const tried: string[] = [];
-  let last: Error | null = null;
+  let last: ColabError | null = null;
   for (const gpu of [...new Set(choices)]) {
     for (const hm of highRam ? [true, false] : [false]) {
       if (Date.now() > deadline) break;
@@ -198,15 +238,16 @@ async function assign(choices: Gpu[], highRam: boolean, deadline: number) {
         const a = await assignOnce(gpu, hm);
         return { ...a, gpu, high_ram: hm, tried };
       } catch (e) {
-        const status = (e as { status?: number }).status;
-        last = e as Error;
+        const { status, outcome } = e as ColabError;
+        last = e as ColabError;
         tried.push(`${gpu}${hm ? " high RAM" : ""}: ${last.message.replace(/^Colab /, "")}`);
-        if (status === 412 || status === 401) throw e; // too many runtimes / signed out: another GPU won't help
+        if (status === 412 || status === 401 || outcome === 5) throw e; // too many runtimes / signed out / blocked: another try won't help
         if (hm && status !== 400) break; // not a shape problem: skip this GPU's standard shape
       }
     }
   }
-  throw new Error(tried.length > 1 ? `Colab couldn't give a ${choices[0]}. Tried ${tried.join("; ")}` : last?.message ?? `Colab couldn't give a ${choices[0]}`);
+  const { status, outcome, busy } = last ?? {};
+  throw Object.assign(new Error(tried.length > 1 ? `Colab couldn't give ${an(choices[0])}. Tried ${tried.join("; ")}` : last?.message ?? `Colab couldn't give ${an(choices[0])}`), { status, outcome, busy });
 }
 
 /** Python the worker's kernel runs: the notebook's two start cells, with the secrets passed in (no Colab Secrets here). */
@@ -334,12 +375,15 @@ export const appOrigin = (fallback?: string) =>
 
 /** Start: a GPU runtime + the worker on it. Refuses while a worker is online or a runtime is already assigned.
  *  purpose picks the GPU from settings (voice: voiceovers, an L4 by default; heavy: training and video, an A100); an
- *  explicit gpu wins over both. */
-export async function start(origin: string, gpu?: Gpu, opts: { purpose?: Purpose; high_ram?: boolean; for_downloads?: boolean; cpu?: boolean } = {}) {
+ *  explicit gpu wins over both. wait: when Google has none free, keep asking (retryWaiting) instead of failing.
+ *  use_running: the runtime was opened in Colab itself: put the worker on it. */
+export async function start(origin: string, gpu?: Gpu, opts: { purpose?: Purpose; high_ram?: boolean; for_downloads?: boolean; cpu?: boolean;
+  wait?: boolean; use_running?: boolean; waited?: boolean } = {}) {
   const t0 = Date.now(); // the whole start has to fit in the request's 300 s (maxDuration of the dash and MCP routes)
   const cfg = await getConfig();
   const want = gpu && GPUS.includes(gpu) ? gpu : opts.purpose === "voice" ? cfg.voice_gpu : opts.purpose === "heavy" ? cfg.heavy_gpu : cfg.gpu;
   const highRam = typeof opts.high_ram === "boolean" ? opts.high_ram : cfg.high_ram;
+  if (opts.use_running) return adopt(origin, opts.purpose, t0);
   let have = await runtimes();
   const cur = await getSession();
   if (have.length && !opts.for_downloads && cur?.for_downloads && cur.gpu === "CPU" && !cur.stopped && have.every((r) => r.endpoint === cur.endpoint)) {
@@ -347,7 +391,7 @@ export async function start(origin: string, gpu?: Gpu, opts: { purpose?: Purpose
     await stopRuntime(cur.endpoint, "replaced by a GPU");
     have = [];
   }
-  if (have.length) throw new Error(`a runtime is already running (${have.map((r) => r.accelerator).join(", ")}): stop it first, or wait for the worker to come online`);
+  if (have.length) throw new Error(`a runtime is already running (${have.map((r) => r.accelerator).join(", ")}): stop it first, or wait for the worker to come online. Opened it in Colab yourself? Use it (use_running) puts the studio's worker on it`);
   // downloads: a CPU runtime, else the cheap GPU. Otherwise only the GPU that was picked: starting a different one
   // (and billing for it) is never our call
   let a: { endpoint: string; runtimeProxyInfo: Proxy; gpu: string; high_ram: boolean };
@@ -357,9 +401,16 @@ export async function start(origin: string, gpu?: Gpu, opts: { purpose?: Purpose
       cpuNote = `Colab didn't give a CPU runtime (${(e as Error).message.slice(0, 120)}), so the ${want} was started`;
       a = await assign([want], highRam, t0 + 60_000);
     }
-  } else a = await assign([want], highRam, t0 + 60_000);
+  } else {
+    try { a = await assign([want], highRam, t0 + 60_000); } catch (e) {
+      if (!opts.wait || !(e as ColabError).busy) throw e;
+      return { waiting: await waitFor(want, opts, (e as Error).message) };
+    }
+  }
+  // a GPU for voice or downloads doesn't end a wait for the training one: the wait holds while it's on
+  if (!opts.waited && !opts.for_downloads && opts.purpose !== "voice") await stopWaiting(`${an(a.gpu)} was started`);
   const s: ColabSession = { endpoint: a.endpoint, gpu: a.gpu, started: Date.now(), by: "app", notified_hours: 0, last_active: Date.now(),
-    high_ram: a.high_ram, purpose: opts.purpose ?? null, ...(opts.for_downloads ? { for_downloads: true } : {}) };
+    high_ram: a.high_ram, purpose: opts.purpose ?? null, ...(opts.for_downloads ? { for_downloads: true } : {}), ...(opts.waited ? { waited: true } : {}) };
   await putJson(SESSION, s);
   try {
     const r = await launch(a.runtimeProxyInfo, bootstrap(appOrigin(origin), process.env.COLAB_PREWARM ?? "", a.gpu === "CPU" ? "fetch" : ""), t0 + 270_000);
@@ -369,6 +420,97 @@ export async function start(origin: string, gpu?: Gpu, opts: { purpose?: Purpose
     // a runtime without a worker only burns units: give it back
     await stopRuntime(a.endpoint, `the worker didn't start: ${(e as Error).message}`).catch(() => null);
     throw e;
+  }
+}
+
+/** Put the worker on the one runtime that's already on, opened in Colab itself (its page sometimes gets a GPU when the
+ *  app is told there's none). From here it's like one started from the app: reminders, idle auto-stop, keep-alive. */
+async function adopt(origin: string, purpose: Purpose | undefined, t0: number) {
+  const have = await listed();
+  if (have.length !== 1) throw new Error(have.length ? `${have.length} runtimes are on: stop the ones you don't need first` : "no runtime is on: start one, or open one in Colab first");
+  const [r] = have;
+  const rec = await loadWorker().catch(() => null);
+  if (rec && Date.now() - rec.last_seen < 90_000) throw new Error("the worker is already online");
+  const s: ColabSession = { endpoint: r.endpoint, gpu: r.accelerator === "NONE" ? "CPU" : r.accelerator, started: Date.now(), by: "app", notified_hours: 0,
+    last_active: Date.now(), high_ram: r.machineShape === 1, purpose: purpose ?? null, adopted: true };
+  await putJson(SESSION, s);
+  try {
+    const k = await launch(r.runtimeProxyInfo, bootstrap(appOrigin(origin), process.env.COLAB_PREWARM ?? "", s.gpu === "CPU" ? "fetch" : ""), t0 + 270_000);
+    await stopWaiting(`the ${s.gpu} opened in Colab is in use`);
+    return { ...s, kernel: k.kernel, output: k.output };
+  } catch (e) {
+    // not ours to stop: it was opened by hand
+    await putJson(SESSION, { ...s, stopped: Date.now(), stop_reason: `the worker didn't start: ${(e as Error).message}` });
+    throw e;
+  }
+}
+
+// ── keep trying ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Asked for a GPU Google had none of: ask again every ten minutes (the sweep), for WAIT_H hours. No faster: Google
+ *  blocks accounts that hammer it (outcome 5). Any answer other than "none free" ends it. */
+export const WAIT_H = 12;
+const WAITED_IDLE_MIN = 20;
+export type Waiting = { id: string; gpu: Gpu; purpose: Purpose | null; high_ram?: boolean; since: number; until: number; tries: number; last_try: number;
+  last_error: string; ended?: { at: number; reason: string } };
+
+async function waitFor(gpu: Gpu, opts: { purpose?: Purpose; high_ram?: boolean }, error: string) {
+  const now = Date.now();
+  const w: Waiting = { id: randomUUID(), gpu, purpose: opts.purpose ?? null, ...(typeof opts.high_ram === "boolean" ? { high_ram: opts.high_ram } : {}),
+    since: now, until: now + WAIT_H * 3600_000, tries: 1, last_try: now, last_error: error.slice(0, 300) };
+  await putJson(WAIT, w);
+  return w;
+}
+
+export const getWaiting = () => getJson<Waiting>(WAIT).catch(() => null);
+
+/** Stop asking. A training that was waiting for that GPU is let go too, unless it's the GPU that just came. */
+export async function stopWaiting(reason: string, dropTraining = false) {
+  if (dropTraining) await (await import("./datasets")).dropQueuedTraining().catch((e) => console.error("queued training", e));
+  const w = await getWaiting();
+  if (!w || w.ended) return null;
+  const next = { ...w, ended: { at: Date.now(), reason: reason.slice(0, 300) } };
+  await putJson(WAIT, next);
+  return next;
+}
+
+/** The sweep's turn (every 10 min). Holds while automation is paused or the day's units cap is spent. */
+export async function retryWaiting(origin: string) {
+  const w = await getWaiting();
+  if (!w || w.ended) return { waiting: false };
+  const now = Date.now();
+  if (now > w.until) {
+    await stopWaiting(`Google had no ${w.gpu} free in ${WAIT_H} h (${w.tries} tries)`, true);
+    await notify("No GPU yet", `Google had no ${w.gpu} free in ${WAIT_H} h. Start again from Settings, or pick another GPU.`, "hourglass");
+    return { waiting: false, gave_up: true };
+  }
+  if (now - w.last_try < 8 * 60_000) return { waiting: true, gpu: w.gpu, tries: w.tries };
+  const { capApprovedToday, getControl, unitsToday } = await import("./auto/control");
+  const c = await getControl();
+  if (c.paused) return { waiting: true, held: "automation is paused" };
+  if (c.cap_units > 0) {
+    const u = await unitsToday();
+    if (u.spent != null && u.spent >= c.cap_units && !(await capApprovedToday())) return { waiting: true, held: "the day's units cap is spent" };
+  }
+  const have = await runtimes();
+  if (have.length) return { waiting: true, held: `a runtime is on (${have.map((r) => r.accelerator).join(", ")})` }; // one at a time: it asks again once that's off
+  await putJson(WAIT, { ...w, last_try: now, tries: w.tries + 1 });
+  // Stop waiting pressed (or a newer wait) while this one was asking: that wins
+  const mine = async () => { const n = await getWaiting(); return !!n && n.id === w.id && !n.ended; };
+  try {
+    const s = await start(origin, w.gpu, { purpose: w.purpose ?? undefined, high_ram: w.high_ram, waited: true });
+    if (!("endpoint" in s)) return { waiting: true };
+    if (!(await mine())) { await stopRuntime(s.endpoint, "no longer wanted: waiting was stopped"); return { waiting: false }; }
+    await stopWaiting(`${an(s.gpu)} came after ${w.tries + 1} tries`);
+    await notify("GPU ready", `${s.gpu} on after ${w.tries + 1} tries. It stops by itself after ${WAITED_IDLE_MIN} idle minutes.`, "rocket");
+    return { waiting: false, started: s.gpu };
+  } catch (e) {
+    const err = e as ColabError;
+    if (!(await mine())) return { waiting: false };
+    if (err.busy) { await putJson(WAIT, { ...w, last_try: now, tries: w.tries + 1, last_error: err.message.slice(0, 300) }); return { waiting: true, gpu: w.gpu, tries: w.tries + 1 }; }
+    await stopWaiting(err.message, true);
+    await notify("Stopped waiting for a GPU", err.message.slice(0, 200), "warning");
+    return { waiting: false, error: err.message };
   }
 }
 
@@ -499,7 +641,8 @@ export async function onHeartbeat(hb: { started_at?: number; queue?: number; run
     await notify("GPU stopped", `${s.gpu} stopped: the downloads it was started for are in Files.`, "zzz");
     return;
   }
-  if (s.by === "app" && s.endpoint && cfg.idle_stop_min > 0 && s.last_active && now - s.last_active > cfg.idle_stop_min * 60_000) {
+  const idleMin = s.waited ? Math.min(cfg.idle_stop_min || WAITED_IDLE_MIN, WAITED_IDLE_MIN) : cfg.idle_stop_min;
+  if (s.by === "app" && s.endpoint && idleMin > 0 && s.last_active && now - s.last_active > idleMin * 60_000) {
     const mins = Math.round((now - s.last_active) / 60_000);
     await stopRuntime(s.endpoint, `idle for ${mins} min`).catch(() => null);
     await notify("GPU stopped", `${s.gpu} stopped after ${mins} min idle, to save units.`, "zzz");
@@ -531,9 +674,10 @@ export async function sweep(now = Date.now()) {
   return { action: "stopped", reason: `no heartbeat for ${quiet} min` };
 }
 
-/** One runtime is running: what Colab charges for it is its rate (per kind of runtime, kept in settings). */
-async function learnRate(rate: number) {
-  const [r] = await runtimes();
+/** One runtime is running: what Colab charges for it is its rate (per kind of runtime, kept in settings). Google changes
+ *  these without notice (an A100 went from 6.73 to 9.59 units an hour in late 2026), so every look updates it. */
+async function learnRate(rate: number, r?: { accelerator: string; high_ram: boolean }) {
+  r ??= (await runtimes())[0];
   if (!r) return;
   const k = rateKey(r.accelerator, r.high_ram);
   const cfg = await getConfig();
@@ -545,8 +689,9 @@ async function learnRate(rate: number) {
 export async function status() {
   const s = await stored().catch(() => null);
   if (s) await sweep().catch((e) => console.warn("colab sweep failed:", (e as Error).message));
-  const [session, config] = await Promise.all([getSession(), getConfig()]);
-  if (!s) return { connected: false, session, config };
+  if (!s) { const [session, config] = await Promise.all([getSession(), getConfig()]); return { connected: false, session, config }; }
   const [u, list] = await Promise.all([usage().catch((e: Error) => ({ error: e.message })), runtimes().catch((e: Error) => ({ error: e.message }))]);
-  return { connected: true, email: s.email, usage: u, runtimes: list, session, config };
+  if ("rate" in u && u.rate > 0 && u.assignments === 1 && Array.isArray(list) && list.length === 1) await learnRate(u.rate, list[0]).catch(() => null);
+  const [session, config, waiting] = await Promise.all([getSession(), getConfig(), getWaiting()]);
+  return { connected: true, email: s.email, usage: u, runtimes: list, session, config, waiting };
 }

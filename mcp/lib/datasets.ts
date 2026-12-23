@@ -66,10 +66,35 @@ export async function trainJobBody(name: string, label?: string, engine: "orpheu
 // trainer carries on from the checkpoint.
 const RESUME = "resume/";
 const MAX_RESTARTS = 5;
-type PendingTrain = { name: string; engine: "orpheus" | "qwen"; label: string; boot: number; tries: number; at: number };
+// queued: nobody is running it yet; it starts on the next training GPU that comes on (trainOnNextGpu).
+type PendingTrain = { name: string; engine: "orpheus" | "qwen"; label: string; boot: number; tries: number; at: number; queued?: boolean };
 
-/** Every worker heartbeat: note which runtime a pending run is on; on a new runtime, start an interrupted run again. */
-export async function resumeTraining(boot: number) {
+/** Train as soon as there's a GPU: the run is queued, and a GPU is asked for until Google has one (colab.ts retryWaiting). */
+export async function trainOnNextGpu(origin: string, name: string, engine: "orpheus" | "qwen" = "orpheus", gpu?: import("./colab").Gpu) {
+  const colab = await import("./colab");
+  const want = gpu ?? (await colab.getConfig()).heavy_gpu;
+  if (engine === "qwen" && want === "T4") throw new Error("the Qwen fine-tune can't run on a T4: pick an A100 or L4 (or train Orpheus, which can)");
+  if (!(await listDataset(name)).clips) throw new Error(`${name} has no clips yet: add recordings first`);
+  const key = `${RESUME}${name}/${engine}.pending.json`;
+  await putJson(key, { name, engine, label: engine === "qwen" ? `Fine-tune Qwen3-TTS · ${name}` : `Train your voice · ${name}`, boot: 0, tries: 0, at: Date.now(), queued: true } satisfies PendingTrain);
+  try {
+    const r = await colab.start(origin, want, { purpose: "heavy", wait: true });
+    return { queued: name, engine, gpu: want, ...("waiting" in r ? { waiting: r.waiting } : { started: r.gpu }) };
+  } catch (e) {
+    await delObjs([key]);
+    throw e;
+  }
+}
+
+/** Waiting for a GPU was called off: the runs queued for it are too. */
+export async function dropQueuedTraining() {
+  for (const key of (await listObjs(RESUME)).map((o) => o.key).filter((k) => k.endsWith(".pending.json")))
+    if ((await getJson<PendingTrain>(key).catch(() => null))?.queued) await delObjs([key]);
+}
+
+/** Every worker heartbeat: note which runtime a pending run is on; on a new runtime, start an interrupted run again, or
+ *  one queued for the next GPU (not on a GPU started for voice or downloads, nor Qwen on a T4, which can't). */
+export async function resumeTraining(boot: number, gpu = "") {
   const keys = (await listObjs(RESUME)).map((o) => o.key).filter((k) => k.endsWith(".pending.json"));
   if (!keys.length || !boot) return;
   const same = (b: number) => Math.abs(b - boot) < 120;  // started_at wobbles by a second between heartbeats
@@ -89,6 +114,20 @@ export async function resumeTraining(boot: number) {
     }
     if (await running(p.name)) {
       if (!same(p.boot)) await putJson(key, { ...p, boot });
+      continue;
+    }
+    if (p.queued) {
+      if (Date.now() - p.at > 24 * 3600_000) { await delObjs([key]); continue; }
+      const s = await (await import("./colab")).getSession();
+      if ((s && !s.stopped && (s.for_downloads || s.purpose === "voice")) || (p.engine === "qwen" && /\bT4\b/.test(gpu))) continue;
+      try {
+        const t = await call<{ id: string }>("/jobs", { body: await trainJobBody(p.name, p.label, p.engine) }); // the record is a plain pending run from here
+        console.log(`started the queued training ${p.name} (${p.engine}) as ${t.id}`);
+      } catch (e) {
+        await putJson(key, p); // the worker is still settling: the next heartbeat tries again
+        throw e;
+      }
+      await (await import("./colab")).notify("Training started", `${p.name}'s ${p.engine} training is running on the ${gpu.replace("NVIDIA ", "") || "GPU"} that just came on.`, "rocket").catch(() => null);
       continue;
     }
     if (!p.boot) {  // never seen running: the submit failed or the worker hasn't picked it up yet

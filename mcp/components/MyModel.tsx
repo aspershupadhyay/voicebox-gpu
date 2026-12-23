@@ -321,6 +321,17 @@ function Train({ name, minutes, follow, head, engine, onTrained }: { name: strin
     }
   }
 
+  // no GPU on: ask Colab for one, and train on it when it comes (Google often has none free: it keeps asking for 12 h)
+  const [asking, setAsking] = useState(false);
+  async function trainLater() {
+    setErr(""); setAsking(true);
+    try {
+      const r = await api<{ gpu: string; waiting?: unknown }>("colab/start", { body: { train: { name, engine } } });
+      toast(r.waiting ? `Google has no ${r.gpu} free. The studio keeps asking, and trains ${name} when one comes` : `${r.gpu} starting: ${name}'s training begins in about 2 minutes`, "ok");
+    } catch (e) { setErr((e as Error).message); }
+    setAsking(false);
+  }
+
   return (
     <div className="card">
       {head}
@@ -361,13 +372,19 @@ function Train({ name, minutes, follow, head, engine, onTrained }: { name: strin
       )}
       <div className="row between" style={{ marginTop: 12 }}>
         {/* why the button is off, in plain words: the usual reasons are too few minutes or the worker being offline */}
-        {!busy && !status?.online ? <span className="small" style={{ color: "var(--warn)" }}>Start the Colab GPU worker to train.</span>
+        {!busy && !status?.online ? <span className="small" style={{ color: "var(--warn)" }}>No GPU is on.</span>
           : !busy && !minutes ? <span className="small" style={{ color: "var(--warn)" }}>Add recordings first.</span>
           : <span className="tiny dim">{minutes.toFixed(1)} minutes to learn from{minutes < 15 ? " · 15+ sounds right, 30 good, 60 best" : minutes < 30 ? " · 30 is good, 60 best" : ""}.</span>}
         <span className="row" style={{ gap: 6 }}>
-          <button className="sm" onClick={train} disabled={busy || !minutes || !status?.online} title={!status?.online ? "Start the GPU worker first" : undefined}>
-            {busy ? "Training…" : model ? "Train again" : qwen ? "Fine-tune Qwen3-TTS" : "Train my voice"} <ArrowRight size={13} />
-          </button>
+          {!busy && !status?.online && minutes > 0 ? (
+            <button className="sm" onClick={trainLater} disabled={asking} title="Starts the training GPU from Settings → GPU & engines and trains on it. If Google has none free, it keeps asking for 12 hours">
+              {asking ? "Asking Colab…" : "Get a GPU and train"} <ArrowRight size={13} />
+            </button>
+          ) : (
+            <button className="sm" onClick={train} disabled={busy || !minutes || !status?.online}>
+              {busy ? "Training…" : model ? "Train again" : qwen ? "Fine-tune Qwen3-TTS" : "Train my voice"} <ArrowRight size={13} />
+            </button>
+          )}
         </span>
       </div>
       {err && <p className="err" style={{ margin: "8px 0 0" }}>{err}</p>}

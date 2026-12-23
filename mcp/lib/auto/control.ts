@@ -230,6 +230,7 @@ export async function stopAll(by: string, reason = "stop_all") {
   }
   try {
     const colab = await import("../colab");
+    await colab.stopWaiting(`stop_all by ${by}`, true); // or it would start a GPU once the owner resumes
     const s = await colab.getSession();
     if (s && !s.stopped && s.endpoint) { await colab.stopRuntime(s.endpoint, `stop_all by ${by}`); out.runtime = `stopped the ${s.gpu}`; }
     else out.runtime = "none running from the app";

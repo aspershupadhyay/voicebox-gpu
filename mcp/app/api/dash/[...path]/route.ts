@@ -724,10 +724,26 @@ export async function POST(req: Request, ctx: Ctx) {
       if (b === "auth") return Response.json({ url: await colab.authUrl() });
       if (b === "connect") return Response.json(await colab.connect(String(body.code ?? "")));
       if (b === "disconnect") { await colab.disconnect(); return Response.json({ ok: true }); }
-      if (b === "start") return Response.json(await colab.start(new URL(req.url).origin, body.gpu,
-        { purpose: body.purpose === "voice" || body.purpose === "heavy" ? body.purpose : undefined, high_ram: typeof body.high_ram === "boolean" ? body.high_ram : undefined }));
+      if (b === "start") {
+        // wait: keep asking when Google has none free; use_running: the runtime opened in Colab itself; train: {name,
+        // engine} trains that voice on it, whenever it comes (lib/datasets.ts)
+        const origin = new URL(req.url).origin, gpu = colab.GPUS.find((g) => g === body.gpu);
+        try {
+          if (body.train) {
+            const name = String(body.train.name ?? "");
+            if (!VOICE_RE.test(name)) return Response.json({ error: "name: lowercase letters, digits, - or _" }, { status: 400 });
+            return Response.json(await (await import("@/lib/datasets")).trainOnNextGpu(origin, name, body.train.engine === "qwen" ? "qwen" : "orpheus", gpu));
+          }
+          return Response.json(await colab.start(origin, gpu, { purpose: body.purpose === "voice" || body.purpose === "heavy" ? body.purpose : undefined,
+            high_ram: typeof body.high_ram === "boolean" ? body.high_ram : undefined, wait: body.wait === true, use_running: body.use_running === true }));
+        } catch (e) {
+          return Response.json({ error: (e as Error).message, busy: !!(e as { busy?: boolean }).busy }, { status: 502 });
+        }
+      }
+      if (b === "stop-waiting") return Response.json({ waiting: await colab.stopWaiting("stopped from the dashboard", true) });
       if (b === "stop") {
-        const ep = String(body.endpoint ?? (await colab.getSession())?.endpoint ?? "");
+        const cur = await colab.getSession();
+        const ep = String(body.endpoint ?? (cur && !cur.stopped ? cur.endpoint : "") ?? "");
         if (!ep) return Response.json({ error: "no runtime to stop" }, { status: 400 });
         return Response.json(await colab.stopRuntime(ep));
       }
