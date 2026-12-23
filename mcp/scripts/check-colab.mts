@@ -86,7 +86,7 @@ setj("colab/config.json", { high_ram: false, heavy_gpu: "A100", rates: { A100: 6
 
 // 1. none free: says so, and nothing is left behind
 let e = await err(colab.start(O, "A100"));
-ok(!!e?.busy && /Colab 503: Google has none of that GPU free/.test(e.message) && !live.length && !sess(), "503: Google has none free, said plainly", e?.message);
+ok(!!e?.busy && /Colab 503: Colab says it has none of that GPU free/.test(e.message) && !live.length && !sess(), "503: Google has none free, said plainly", e?.message);
 // 2. an answer lost on the way that did assign one: found, used, not left billing
 for (const n of ["lost", "timeout"] as const) {
   clear(); next = [n];
@@ -155,6 +155,17 @@ jobs.length = 0; clear(); await trainOnNextGpu(O, "ann", "qwen", "A100"); await 
 ok(!pend(), "stop waiting: the queued training is called off");
 next = [{ status: 403, body: "no" }]; await err(trainOnNextGpu(O, "ann", "qwen", "A100"));
 ok(!pend(), "Colab says no: no training is left queued");
+
+// 11. an A100 opened in Colab itself: "Get a GPU and train" uses it, asks Colab for nothing, and queues once
+clear(); jobs.length = 0; live = [{ endpoint: "mine", accelerator: "T4", machineShape: 0, nbh: "" }];
+ok(/that's the GPU that's on/.test((await err(trainOnNextGpu(O, "ann", "qwen", "A100")))?.message ?? "") && !pend() && !sess(), "a T4 opened in Colab: Qwen is refused, the T4 left alone");
+live[0].accelerator = "A100"; await saveWorker({ url: box, started_at: 1, last_seen: 0 } as Parameters<typeof saveWorker>[0], "colab");
+const h = await trainOnNextGpu(O, "ann", "qwen");
+ok("started" in h && h.started === "A100" && sess()?.endpoint === "mine" && posts === 0 && !!pend()?.queued, "an A100 opened in Colab: the worker goes on it, nothing else is asked for", h);
+const at = sess()?.last_active; await trainOnNextGpu(O, "ann", "qwen");
+ok(sess()?.last_active === at, "pressed again while it boots: no second worker");
+await online(); await resumeTraining(boot, "NVIDIA A100-SXM4-40GB");
+ok(jobs.length === 1 && jobs[0].engine === "qwen", "its worker comes online: the training starts");
 
 console.log(fails ? `\n${fails} failed` : "\nall good");
 process.exit(fails ? 1 : 0);

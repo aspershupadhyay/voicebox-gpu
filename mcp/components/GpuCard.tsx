@@ -142,7 +142,7 @@ export default function GpuCard() {
               <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
                 {err && <p className="err" style={{ margin: 0, flexBasis: "100%" }}>{err}</p>}
                 <button className="sm" disabled={!!busy} onClick={() => startWith({ ...none, wait: true })}>Keep trying for 12 h</button>
-                <span className="dim">Asks every 10 min and starts it when Google has one. It stops after 20 idle minutes.</span>
+                <span className="dim">Asks every 10 min and starts it when Colab gives one. It stops after 20 idle minutes.</span>
               </div>
             )}
             {c.waiting?.ended && Date.now() - c.waiting.ended.at < 24 * 3600_000 && <span className="tiny dim">Stopped waiting for {an(c.waiting.gpu)}: {c.waiting.ended.reason}.</span>}

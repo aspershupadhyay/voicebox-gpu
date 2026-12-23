@@ -327,7 +327,7 @@ function Train({ name, minutes, follow, head, engine, onTrained }: { name: strin
     setErr(""); setAsking(true);
     try {
       const r = await api<{ gpu: string; waiting?: unknown }>("colab/start", { body: { train: { name, engine } } });
-      toast(r.waiting ? `Google has no ${r.gpu} free. The studio keeps asking, and trains ${name} when one comes` : `${r.gpu} starting: ${name}'s training begins in about 2 minutes`, "ok");
+      toast(r.waiting ? `Colab has no ${r.gpu} free for the studio. It keeps asking, or open one in Colab and press this again` : `${r.gpu} starting: ${name}'s training begins in about 2 minutes`, "ok");
     } catch (e) { setErr((e as Error).message); }
     setAsking(false);
   }
@@ -377,7 +377,7 @@ function Train({ name, minutes, follow, head, engine, onTrained }: { name: strin
           : <span className="tiny dim">{minutes.toFixed(1)} minutes to learn from{minutes < 15 ? " · 15+ sounds right, 30 good, 60 best" : minutes < 30 ? " · 30 is good, 60 best" : ""}.</span>}
         <span className="row" style={{ gap: 6 }}>
           {!busy && !status?.online && minutes > 0 ? (
-            <button className="sm" onClick={trainLater} disabled={asking} title="Starts the training GPU from Settings → GPU & engines and trains on it. If Google has none free, it keeps asking for 12 hours">
+            <button className="sm" onClick={trainLater} disabled={asking} title="Trains on the GPU you opened in Colab, or starts the training GPU from Settings → GPU & engines. If Colab has none free, it keeps asking for 12 hours">
               {asking ? "Asking Colab…" : "Get a GPU and train"} <ArrowRight size={13} />
             </button>
           ) : (

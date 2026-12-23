@@ -69,16 +69,22 @@ const MAX_RESTARTS = 5;
 // queued: nobody is running it yet; it starts on the next training GPU that comes on (trainOnNextGpu).
 type PendingTrain = { name: string; engine: "orpheus" | "qwen"; label: string; boot: number; tries: number; at: number; queued?: boolean };
 
-/** Train as soon as there's a GPU: the run is queued, and a GPU is asked for until Google has one (colab.ts retryWaiting). */
+/** Train as soon as there's a GPU: the run is queued, and a GPU is asked for until Google has one (colab.ts retryWaiting).
+ *  One opened in Colab itself is used as it is (its page can get an A100 while the studio is told there's none). */
 export async function trainOnNextGpu(origin: string, name: string, engine: "orpheus" | "qwen" = "orpheus", gpu?: import("./colab").Gpu) {
   const colab = await import("./colab");
-  const want = gpu ?? (await colab.getConfig()).heavy_gpu;
-  if (engine === "qwen" && want === "T4") throw new Error("the Qwen fine-tune can't run on a T4: pick an A100 or L4 (or train Orpheus, which can)");
+  const [on, cur] = await Promise.all([colab.runtimes(), colab.getSession()]);
+  const open = on.length === 1 && !/^(NONE|CPU)?$/.test(on[0].accelerator) ? on[0] : null;
+  const ours = !!open && !!cur && !cur.stopped && cur.endpoint === open.endpoint; // the studio's worker is on its way there
+  if (ours && (cur!.purpose === "voice" || cur!.for_downloads)) throw new Error(`the ${open!.accelerator} was started for ${cur!.for_downloads ? "downloads" : "voice"}: train on it once its worker is online, or stop it first`);
+  const want = (open?.accelerator as import("./colab").Gpu | undefined) ?? gpu ?? (await colab.getConfig()).heavy_gpu;
+  if (engine === "qwen" && want === "T4") throw new Error(`the Qwen fine-tune can't run on a T4${open ? ", and that's the GPU that's on" : ""}: use an A100 or L4 (or train Orpheus, which can)`);
   if (!(await listDataset(name)).clips) throw new Error(`${name} has no clips yet: add recordings first`);
   const key = `${RESUME}${name}/${engine}.pending.json`;
   await putJson(key, { name, engine, label: engine === "qwen" ? `Fine-tune Qwen3-TTS · ${name}` : `Train your voice · ${name}`, boot: 0, tries: 0, at: Date.now(), queued: true } satisfies PendingTrain);
   try {
-    const r = await colab.start(origin, want, { purpose: "heavy", wait: true });
+    if (ours) return { queued: name, engine, gpu: want, started: want };
+    const r = await colab.start(origin, want, open ? { purpose: "heavy", use_running: true } : { purpose: "heavy", wait: true });
     return { queued: name, engine, gpu: want, ...("waiting" in r ? { waiting: r.waiting } : { started: r.gpu }) };
   } catch (e) {
     await delObjs([key]);
