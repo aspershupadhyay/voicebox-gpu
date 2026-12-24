@@ -1848,6 +1848,10 @@ def _studio_outputs(job, paths):
         finally:
             job["stage"] = stage
     ok = [i for i, r in enumerate(res) if "error" not in r and os.path.exists(outs[i])]
+    if len(ok) < len(paths):  # say so: a polish that failed used to look like one that wasn't wanted
+        why = next((str(r["error"]) for r in res if "error" in r), "no file came back")
+        log(f"job {job['id']} studio polish failed on {len(paths) - len(ok)} of {len(paths)} lines: {why}")
+        job["warnings"].append(f"studio polish failed on {len(paths) - len(ok)} of {len(paths)} line{'s' if len(paths) > 1 else ''} ({why[:120]}): used as generated")
     keep = set(ok)
     t_check, sims, mos = time.time(), {}, []
     if mode == "auto" and ok:
@@ -2595,6 +2599,8 @@ def _score_takes(entries, stats, cands):
     for (p, i, k, params), st in zip(entries, stats):
         text, said, _ = p["chunks"][i]
         t = quality.score_text(text, st["heard"], said)
+        if quality.brand_missed(text, t["missed"]):  # below the bar: another take wins, or the sentence is voiced again
+            t["score"] = min(t["score"], quality.REVIEW["text_gate"] - 0.03)
         cands.setdefault((p["ln"]["id"], i), {})[k] = {**st, "text": t["score"], "missed": t["missed"], "added": t["added"],
                                                       "temperature": params.get("temperature"), "seed": params.get("seed")}
 

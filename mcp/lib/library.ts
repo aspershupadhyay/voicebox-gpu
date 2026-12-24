@@ -1,7 +1,7 @@
 // Permanent storage for finished jobs: the private R2 bucket under library/<jobId>/.
 // Files are served to the browser (and handed to the worker) through short-lived presigned URLs.
 import { learnFromJob, type Trial } from "./profiles";
-import { delPrefix, getJson, getObj, listDirs, listObjs, presign, putJson, putObj, typeOf } from "./store";
+import { delPrefix, getJson, getObj, listDirs, listObjs, presign, presignR2, putJson, putObj, typeOf } from "./store";
 import { call } from "./worker";
 import { unzip } from "./zip";
 
@@ -205,19 +205,29 @@ async function archiveImages(job: WorkerJob): Promise<LibJob> {
   return lib;
 }
 
-/** Presigned PUT URLs (15 min) for files in one library job. */
-export async function presignPuts(libJob: string, names: string[]) {
+/** Presigned PUT URLs (15 min) for files in one library job. r2: into R2, whichever bucket they belong on. */
+export async function presignPuts(libJob: string, names: string[], r2 = false) {
   const targets: Record<string, string> = {};
-  await Promise.all(names.map(async (n) => { targets[n] = await presign(`${ROOT}${libJob}/${n}`, "PUT", 15 * 60); }));
+  await Promise.all(names.map(async (n) => { targets[n] = await (r2 ? presignR2 : presign)(`${ROOT}${libJob}/${n}`, "PUT", 15 * 60); }));
   return { targets, headers: {} as Record<string, string> };
 }
 
 /** Ask the worker to upload files straight to Blob with presigned PUT URLs (fast path; the tunnel is slow). */
 export async function pushFromWorker(workerJob: string, libJob: string, names: string[]) {
   if (!names.length) return true;
-  const { targets, headers } = await presignPuts(libJob, names);
-  const res = await call<{ pushed: string[]; failed: Record<string, string> }>(`/jobs/${workerJob}/push`, { body: { targets, headers }, timeoutMs: 55_000 });
-  return Object.keys(res.failed).length === 0;
+  const push = async (files: string[], r2: boolean) => {
+    const { targets, headers } = await presignPuts(libJob, files, r2);
+    const res = await call<{ pushed: string[]; failed: Record<string, string> }>(`/jobs/${workerJob}/push`, { body: { targets, headers }, timeoutMs: 55_000 });
+    return res.failed;
+  };
+  const failed = await push(names, false);
+  // Backblaze full or past its daily cap (a 403, or the connection dropped halfway through a big file): the voiceover is
+  // kept on R2 instead of being lost. "in progress" (an earlier poll is still sending it) and "missing" aren't refusals
+  const refused = Object.keys(failed).filter((n) => failed[n] !== "in progress" && failed[n] !== "missing");
+  if (!refused.length) return Object.keys(failed).length === 0;
+  console.error(`library ${libJob}: storage refused ${refused.length} files (${failed[refused[0]]}), keeping them on R2`);
+  const again = await push(refused, true);
+  return Object.keys(again).length === 0 && Object.keys(failed).length === refused.length;
 }
 
 /** One download through the tunnel (the job zip), then parallel writes to Blob. */

@@ -429,7 +429,9 @@ STYLES = {
                    "kokoro": {"speed": 1.1}, "qwen": {"temperature": 0.85},
                    "myvoice": {"temperature": 0.5, "top_p": 0.95, "repetition_penalty": 1.12}},
         "post": {"tempo": 1.05},
-        "post_by_engine": {"kokoro": {"tempo": 1.0}},  # kokoro's own speed already sets the pace
+        # kokoro's own speed already sets the pace; a trained voice speaks at its person's own (the coach called 110 of
+        # Sparsh's 400 lines rushed: 178 words a minute against 166 in the recordings)
+        "post_by_engine": {"kokoro": {"tempo": 1.0}, "myvoice": {"tempo": 1.0}},
         "voices": {"orpheus": ["mia", "leo", "tara"], "chatterbox": ["female", "male"], "kokoro": ["am_fenrir", "af_bella", "am_puck"]},
     },
     "hype": {
@@ -467,7 +469,8 @@ def style_settings(style, engine):
     st = STYLES[style]
     like = "orpheus" if engine == "myvoice" else engine  # your fine-tuned Orpheus takes Orpheus's style settings...
     params = st["params"].get(engine) or st["params"].get(like, {})  # ...unless the style tunes it (lower temperature: clearer)
-    return dict(params), {**st["post"], **st.get("post_by_engine", {}).get(like, {})}
+    by = st.get("post_by_engine", {})
+    return dict(params), {**st["post"], **by.get(engine, by.get(like, {}))}
 
 # Speed priors (seconds of compute per character / per second of audio), refined live by the gateway.
 RATE_PRIORS = {"kokoro": 0.004, "chatterbox": 0.06, "orpheus": 0.03, "myvoice": 0.03, "whisper": 0.06, "qwen": 0.05,

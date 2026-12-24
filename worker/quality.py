@@ -144,6 +144,16 @@ def take_score(text, sim=None, sim_base=None, mos=None, dur=None, med_dur=None, 
     return round(s, 4)
 
 
+BRANDS = ("catch the error", "by elite minds", "elite minds")  # said in every sign-off: one wrong word there is never fine
+
+
+def brand_missed(script, missed):
+    """A brand's name came out wrong in this sentence ("Catch the Air"): the rest of the sentence scored well enough to
+    hide it."""
+    said, gone = " ".join(words(script, spoken=False)), set(missed or ())
+    return any(b in said and gone & set(b.split()) - {"the", "by"} for b in BRANDS)
+
+
 def failed(text, sim=None, sim_base=None, gate=None):
     """Does a sentence need another try? Text below the gate, or a voice clearly off its own baseline."""
     g = gate or REVIEW
