@@ -421,8 +421,11 @@ const WINDOW = 3 * 3600_000;
 /** Presigned URL (query-signed SigV4). GETs carry the right content type even if the object was stored without one.
  *  `stable` signs as of the start of the current 3-hour window (and lives 3 h longer), so the same file gets the same
  *  link all window long and the browser's cache keeps thumbnails and audio between visits. */
-export const presign = (key: string, method: "GET" | "PUT" = "GET", ttlSec = 6 * 3600, download?: string, stable = false) =>
-  presignOn(onB2(key), key, method, ttlSec, download, stable);
+export const presign = async (key: string, method: "GET" | "PUT" = "GET", ttlSec = 6 * 3600, download?: string, stable = false) =>
+  presignOn(onB2(key) && !(method === "GET" && (await keptOnR2(key))), key, method, ttlSec, download, stable);
+/** A finished voiceover Backblaze refused (full, or past its daily cap) is kept on R2 under the same key
+ *  (library.ts pushFromWorker): its links have to open that copy. One R2 look per link, voiceovers only. */
+const keptOnR2 = async (key: string) => key.startsWith("library/") && (await headR2(key).catch(() => null)) !== null;
 /** A presigned link to R2's copy, whichever bucket the key belongs on (a file not moved to B2 yet). */
 export const presignR2 = (key: string, method: "GET" | "PUT" = "GET", ttlSec = 6 * 3600, download?: string, stable = false) =>
   presignOn(false, key, method, ttlSec, download, stable);

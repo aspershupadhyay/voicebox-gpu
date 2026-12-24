@@ -84,10 +84,11 @@ class Engine:
                           window=self.window, center=True, pad_mode="reflect", return_complex=True)
         return torch.log(spec.abs() + 1e-4), torch.angle(spec)
 
-    def _istft(self, log_amp, pha):
+    def _istft(self, log_amp, pha, n):  # n: the length back exactly as it came (without it, a few samples short: a
+        # voiceover over 60 s, joined from pieces, then failed and went out unpolished)
         amp = torch.exp(log_amp)
         return torch.istft(torch.complex(amp * torch.cos(pha), amp * torch.sin(pha)), self.h["n_fft"],
-                           hop_length=self.h["hop_size"], win_length=self.h["win_size"], window=self.window, center=True)
+                           hop_length=self.h["hop_size"], win_length=self.h["win_size"], window=self.window, center=True, length=n)
 
     @torch.inference_mode()
     def extend(self, audio, sr):
@@ -122,7 +123,7 @@ class Engine:
     def _run(self, x):
         log_amp, pha = self._stft(x)
         mag_wb, pha_wb = self.model(log_amp, pha)
-        return self._istft(mag_wb, pha_wb)
+        return self._istft(mag_wb, pha_wb, x.shape[1])
 
     def enhance(self, src_path, params):
         """The enhance engine's interface (studio polish): -> (float32 mono audio, sample rate)."""

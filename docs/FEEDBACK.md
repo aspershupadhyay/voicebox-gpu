@@ -6,6 +6,16 @@ for. Read this before touching the dashboard. Newest first. When something here 
 
 ## Latest round (Appwrite and Vercel gone, speed first, 2026-10-31)
 
+- **"generate an audio of one min on modal so we can have the best experience … test all the details"** (2026-12-24): one
+  script nobody had trained on, voiced by the old and the new model and measured against the owner's own recording. It
+  found five faults that every voiceover had, all fixed: (1) studio polish crashed on any line over 60 s (a piece came
+  back 2 samples short) and nobody was told, so long voiceovers went out dull, nothing above 13 kHz (`apbwe.py`; a polish
+  that fails is a warning now); (2) captions of a file over 30 s could say a dozen words twice (overlapping Whisper
+  windows): long files are cut at their pauses instead (`pieces`, `engines/whisper.py`); (3) a trained voice was sped up
+  5% by the tech style and sounded rushed (178 words a minute against the owner's 166): it keeps its own pace; (4)
+  "Catch the Error" came out as "Catch the Air" and passed the review: a brand's name heard wrong is always voiced again
+  (`quality.brand_missed`); (5) voiceovers weren't saved to Files while Backblaze was full: they're kept on R2 then
+  (`pushFromWorker`). For a final: `takes: 3`.
 - **"retrain on modal gpus and make sure give me the quality output"** (2026-12-24, with two full recordings, one of them
   in the dataset already as its half-cut version): the upload was refused, storage was at 18.2 of 9 GB, 10 GB of it left
   by the trainings of the day before. The clean-up (`storage clean`, nightly) now removes the checkpoints of finished

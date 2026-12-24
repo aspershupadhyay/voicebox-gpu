@@ -32,6 +32,22 @@ def load_16k(path):
     return a
 
 
+def pieces(a, sr=16000, lo=18.0, hi=28.0):
+    """[(start, end)] in samples: a long file cut at its quietest moment between lo and hi seconds after the last cut, so
+    each piece fits Whisper's 30 s window. (Overlapping windows stitched back together sometimes said a dozen words twice
+    in the captions.)"""
+    out, s = [], 0
+    win, hop = int(0.2 * sr), int(0.02 * sr)
+    while len(a) - s > hi * sr:
+        z = a[s + int(lo * sr): s + int(hi * sr)].astype("float64")
+        c = np.concatenate([[0.0], np.cumsum(z * z)])
+        starts = np.arange(0, len(z) - win, hop)
+        cut = s + int(lo * sr) + int(starts[np.argmin(c[starts + win] - c[starts])]) + win // 2
+        out.append((s, cut))
+        s = cut
+    return out + [(s, len(a))]
+
+
 class Engine:
     def __init__(self):
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
@@ -124,10 +140,26 @@ class Engine:
 
     def transcribe_batch(self, paths, language=None):
         """Word-timed. Clips up to 30 s (a voiceover's lines) go through the pipeline together, as many at once as the
-        free GPU memory takes (one 30 s window each, so batching doesn't change what it hears); longer files one at a
-        time, their 30 s windows decoded in a batch sized to the free GPU memory."""
-        audio = [load_16k(p) for p in paths]
-        out = [None] * len(paths)
+        free GPU memory takes (one 30 s window each, so batching doesn't change what it hears); a longer file is cut at
+        its pauses into pieces that fit (pieces()), and their words are put back on its own clock."""
+        audio, spans = [], []
+        for p in paths:
+            a = load_16k(p)
+            cut = pieces(a) if len(a) > 30 * 16000 else [(0, len(a))]
+            spans.append((len(audio), [s for s, _ in cut], len(a)))
+            audio += [a[s:e] for s, e in cut]
+        got = self._hear(audio, language)
+        out = []
+        for first, starts, n in spans:
+            part = got[first:first + len(starts)]
+            words = [{**w, "s": round(w["s"] + s / 16000, 3), "e": round(w["e"] + s / 16000, 3)} for s, r in zip(starts, part) for w in r["words"]]
+            out.append({"text": " ".join(r["text"] for r in part if r["text"]), "words": words, "duration": round(n / 16000, 3),
+                        "language": language or "auto"})
+        return out
+
+    def _hear(self, audio, language=None):
+        """Word-timed transcripts of clips of up to 30 s each (float32, 16 kHz)."""
+        out = [None] * len(audio)
         short = [i for i, a in enumerate(audio) if len(a) <= 30 * 16000]
         if len(short) > 1 and self.dev == "cuda":
             free = torch.cuda.mem_get_info()[0] / 2**30
@@ -148,10 +180,9 @@ class Engine:
                     bs = max(1, bs // 2)
                 finally:
                     torch.cuda.empty_cache()
-        for i, p in enumerate(paths):
+        for i, a in enumerate(audio):
             if out[i] is not None:
                 continue
-            a = audio[i]
             bs = self._batch(len(a) / 16000)
             while True:
                 try:
